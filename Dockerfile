@@ -6,7 +6,7 @@ RUN dotnet restore src/Booking.Web
 COPY src/ src/
 RUN dotnet publish src/Booking.Web -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 RUN mkdir /keys && chown $APP_UID /keys
