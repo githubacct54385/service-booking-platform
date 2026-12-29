@@ -59,6 +59,10 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
 {
     private readonly string _database = postgres.NewDatabase();
 
+    // Made up for each run, so no password is written in the repository.
+    public string OwnerPassword { get; } = $"Aa1!{Guid.NewGuid():N}";
+    public const string OwnerEmail = "owner@example.com";
+
     public FakeEmailSender Email { get; } = new();
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
     public string PublicUrl => port is null ? "https://localhost/" : $"http://localhost:{port}/";
@@ -72,6 +76,8 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
         builder.UseSetting("Booking:AttemptsPerTenMinutes", attemptsPerTenMinutes.ToString());
         builder.UseSetting("Smtp:Host", "unused.invalid");
         builder.UseSetting("Smtp:From", "shop@example.com");
+        builder.UseSetting("Owner:Email", OwnerEmail);
+        builder.UseSetting("Owner:Password", OwnerPassword);
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IEmailSender>(Email);
@@ -108,9 +114,11 @@ public static class Forms
         var values = Regex.Matches(page, "<input[^>]*>")
             .Select(m => m.Value)
             .Where(input => input.Contains("type=\"hidden\""))
+            // A page with several forms repeats the anti-forgery field; any copy will do.
+            .GroupBy(input => Regex.Match(input, "name=\"([^\"]+)\"").Groups[1].Value)
             .ToDictionary(
-                input => Regex.Match(input, "name=\"([^\"]+)\"").Groups[1].Value,
-                input => Regex.Match(input, "value=\"([^\"]*)\"").Groups[1].Value);
+                group => group.Key,
+                group => Regex.Match(group.First(), "value=\"([^\"]*)\"").Groups[1].Value);
         foreach (var (name, value) in fields)
         {
             values[name] = value;

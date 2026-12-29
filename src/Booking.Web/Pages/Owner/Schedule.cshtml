@@ -1,0 +1,55 @@
+@page
+@model Booking.Web.Pages.Owner.ScheduleModel
+@{ ViewData["Title"] = "Services and times"; }
+<partial name="_Nav" />
+<h1>Services and times</h1>
+@if (Model.Message is not null)
+{
+    <p role="status">@Model.Message</p>
+}
+<h2>Services</h2>
+<ul>
+    @foreach (var service in Model.Services)
+    {
+        <li>
+            @service.Name (@service.DurationMinutes min)
+            <form method="post" asp-page-handler="Retire" class="inline">
+                <input type="hidden" name="id" value="@service.Id" />
+                <button type="submit">Retire</button>
+            </form>
+        </li>
+    }
+</ul>
+<form method="post" asp-page-handler="AddService">
+    <label for="name">New service</label>
+    <input name="name" id="name" maxlength="100" required />
+    <label for="minutes">Minutes</label>
+    <input name="minutes" id="minutes" type="number" min="5" max="480" value="30" required />
+    <button type="submit">Add service</button>
+</form>
+<h2>Add a time</h2>
+<form method="post" asp-page-handler="AddSlot">
+    <label for="serviceId">Service</label>
+    <select name="serviceId" id="serviceId">
+        @foreach (var service in Model.Services)
+        {
+            <option value="@service.Id">@service.Name</option>
+        }
+    </select>
+    <label for="startsAt">Starts (shop time)</label>
+    <input name="startsAt" id="startsAt" type="datetime-local" required />
+    <button type="submit">Add time</button>
+</form>
+<h2>Upcoming times</h2>
+<ul>
+    @foreach (var slot in Model.Slots)
+    {
+        <li data-slot="@slot.Id">
+            @ShopTime.Describe(slot, Model.Options)
+            <form method="post" asp-page-handler="RemoveSlot" class="inline">
+                <input type="hidden" name="id" value="@slot.Id" />
+                <button type="submit">Remove</button>
+            </form>
+        </li>
+    }
+</ul>

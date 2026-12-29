@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Booking.Web.Data;
 
-public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
+public class BookingDbContext(DbContextOptions<BookingDbContext> options) : IdentityUserContext<IdentityUser>(options)
 {
     public const string OneActiveAppointmentPerSlot = "IX_Appointments_SlotId_Active";
 
@@ -10,8 +12,13 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<Slot> Slots => Set<Slot>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
+    public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
+        base.OnModelCreating(model);
+        model.Entity<AppointmentEvent>().Property(e => e.Action).HasMaxLength(200);
+        model.Entity<AppointmentEvent>().HasOne<Appointment>().WithMany().HasForeignKey(e => e.AppointmentId);
         model.Entity<Service>().Property(s => s.Name).HasMaxLength(100);
 
         model.Entity<Appointment>(a =>

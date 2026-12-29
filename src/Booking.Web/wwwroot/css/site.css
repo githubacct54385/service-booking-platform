@@ -6,3 +6,8 @@ button { margin-top: 1rem; padding: .5rem 1rem; }
 ul.slots { list-style: none; padding: 0; }
 ul.slots li { margin: .4rem 0; }
 .field-validation-error, .validation-summary-errors { color: #b00020; }
+select { width: 100%; padding: .5rem; }
+nav { display: flex; gap: 1rem; align-items: center; }
+nav button { margin-top: 0; }
+form.inline { display: inline; }
+form.inline button { margin: 0 0 0 .5rem; padding: .1rem .5rem; }

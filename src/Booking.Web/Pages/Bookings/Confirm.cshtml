@@ -5,6 +5,7 @@
 {
     <h1>You're booked</h1>
     <p>@Model.Summary</p>
+    <p><a asp-page="/Bookings/Manage" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a></p>
 }
 else if (Model.CanConfirm)
 {

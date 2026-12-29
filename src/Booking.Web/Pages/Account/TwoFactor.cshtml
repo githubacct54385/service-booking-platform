@@ -1,0 +1,10 @@
+@page
+@model Booking.Web.Pages.Account.TwoFactorModel
+@{ ViewData["Title"] = "Two-factor code"; }
+<h1>Two-factor code</h1>
+<form method="post">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="Code">Code from your authenticator app, or a recovery code</label>
+    <input asp-for="Code" autocomplete="one-time-code" />
+    <button type="submit">Verify</button>
+</form>

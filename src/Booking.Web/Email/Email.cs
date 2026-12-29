@@ -11,6 +11,25 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string body);
 }
 
+public static class EmailSenderExtensions
+{
+    /// <summary>For messages about a change that has already been saved, where failing the request would mislead.</summary>
+    public static async Task<bool> TrySendAsync(
+        this IEmailSender sender, ILogger logger, string to, string subject, string body)
+    {
+        try
+        {
+            await sender.SendAsync(to, subject, body);
+            return true;
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Could not send the '{Subject}' email", subject);
+            return false;
+        }
+    }
+}
+
 public class SmtpOptions
 {
     public const string Section = "Smtp";

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Booking.Web.Bookings;
 using Booking.Web.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +31,6 @@ public class ConfirmModel(BookingService bookings, IOptions<BookingOptions> opti
 
         Confirmed = appointment.Status == AppointmentStatus.Confirmed;
         CanConfirm = bookings.CanConfirm(appointment);
-        var when = ShopTime.Of(appointment.Slot, options.Value).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
-        Summary = $"{appointment.Slot.Service.Name}, {when}";
+        Summary = ShopTime.Describe(appointment.Slot, options.Value);
     }
 }
