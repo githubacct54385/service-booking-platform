@@ -54,10 +54,11 @@ public class FakeEmailSender : IEmailSender
     }
 }
 
-public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int? port = null, bool demo = false)
+public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int? port = null, bool demo = false,
+    string? database = null, Dictionary<string, string>? settings = null)
     : WebApplicationFactory<Program>
 {
-    private readonly string _database = postgres.NewDatabase();
+    public string Database { get; } = database ?? postgres.NewDatabase();
 
     // Made up for each run, so no password is written in the repository.
     public string OwnerPassword { get; } = $"Aa1!{Guid.NewGuid():N}";
@@ -72,7 +73,12 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
         builder.UseEnvironment("Testing");
         // Serve the stylesheet and scripts as a published site would, so browser tests see the real thing.
         builder.UseStaticWebAssets();
-        builder.UseSetting("ConnectionStrings:Booking", _database);
+        builder.UseSetting("ConnectionStrings:Booking", Database);
+        foreach (var (key, value) in settings ?? [])
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.UseSetting("Booking:PublicUrl", PublicUrl);
         builder.UseSetting("Booking:SeedSampleData", "true");
         builder.UseSetting("Booking:AttemptsPerTenMinutes", attemptsPerTenMinutes.ToString());

@@ -25,6 +25,8 @@ so to see demo mode locally, remove the `Smtp__` lines there.
 
 ## Going live
 
+[Deploy to Fly.io with a Neon database](docs/deploy.md) walks through it.
+
 Each of these is a setting on the host. Keep secrets there and out of the repository.
 
 | Setting | What to put |
@@ -87,7 +89,8 @@ Each row about bookings, links and requests has an automated test in `tests/`.
 
 Known limits, to fix before any real use:
 
-- The rate limit is per server and needs the real client address if the app sits behind a proxy.
+- The rate limit is per server. Behind a proxy, set `Proxy__ClientIpHeader` so it counts real visitors.
+- On Fly, other apps in the same organization can reach the app directly and could fake that header.
 - Link tokens appear in URLs that a proxy may log.
 - Anyone who knows the owner's email can lock the account for 15 minutes by guessing.
 - The authenticator key is stored unencrypted in the database.
