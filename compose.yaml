@@ -22,7 +22,7 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     # No published port: only the other containers can reach the database.
     environment:
       POSTGRES_DB: booking
