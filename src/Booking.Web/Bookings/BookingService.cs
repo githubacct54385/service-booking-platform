@@ -38,10 +38,37 @@ public class BookingService(
     public async Task<Slot?> FindOpenSlotAsync(int slotId) =>
         (await OpenSlotsAsync()).SingleOrDefault(s => s.Id == slotId);
 
-    public async Task<HoldResult> HoldAsync(int slotId, string name, string address)
+    /// <summary>
+    /// Holds a slot and emails the confirmation link. Sending the same submission again
+    /// (a double click, or a retry after a dropped connection) succeeds without a second email.
+    /// </summary>
+    public async Task<HoldResult> HoldAsync(int slotId, string name, string address, Guid submissionId)
+    {
+        address = address.Trim().ToLowerInvariant();
+        var result = await TryHoldAsync(slotId, name, address, submissionId);
+
+        // Checked after a refusal, not before, so it also covers two copies arriving at once:
+        // the database lets one in, and the other finds it here.
+        return result != HoldResult.Held && await IsRepeatAsync(slotId, address, submissionId)
+            ? HoldResult.Held
+            : result;
+    }
+
+    private Task<bool> IsRepeatAsync(int slotId, string address, Guid submissionId)
     {
         var now = clock.GetUtcNow();
-        address = address.Trim().ToLowerInvariant();
+        // The id must come with the same slot and email, and the booking must still be live.
+        return submissionId == Guid.Empty
+            ? Task.FromResult(false)
+            : db.Appointments.AnyAsync(a =>
+                a.SubmissionId == submissionId && a.SlotId == slotId && a.CustomerEmail == address &&
+                (a.Status == AppointmentStatus.Confirmed ||
+                    (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)));
+    }
+
+    private async Task<HoldResult> TryHoldAsync(int slotId, string name, string address, Guid submissionId)
+    {
+        var now = clock.GetUtcNow();
 
         if (!await db.Slots.AnyAsync(s => s.Id == slotId && s.StartsAt > now))
         {
@@ -67,6 +94,7 @@ public class BookingService(
             CustomerName = name.Trim(),
             CustomerEmail = address,
             TokenHash = LinkToken.Hash(token),
+            SubmissionId = submissionId,
             Status = AppointmentStatus.Pending,
             CreatedAt = now,
             HoldExpiresAt = now.AddMinutes(_options.HoldMinutes),

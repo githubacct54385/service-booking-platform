@@ -97,13 +97,26 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
 public static class Forms
 {
     public static async Task<HttpResponseMessage> SubmitAsync(
+        this HttpClient client, string url, params (string Name, string Value)[] fields) =>
+        await client.PostAsync(url, await client.FillAsync(url, fields));
+
+    /// <summary>Loads a form as a browser would, keeping its hidden fields, so it can be sent more than once.</summary>
+    public static async Task<FormUrlEncodedContent> FillAsync(
         this HttpClient client, string url, params (string Name, string Value)[] fields)
     {
         var page = await client.GetStringAsync(url);
-        var token = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
-        var values = fields.ToDictionary(f => f.Name, f => f.Value);
-        values["__RequestVerificationToken"] = token;
-        return await client.PostAsync(url, new FormUrlEncodedContent(values));
+        var values = Regex.Matches(page, "<input[^>]*>")
+            .Select(m => m.Value)
+            .Where(input => input.Contains("type=\"hidden\""))
+            .ToDictionary(
+                input => Regex.Match(input, "name=\"([^\"]+)\"").Groups[1].Value,
+                input => Regex.Match(input, "value=\"([^\"]*)\"").Groups[1].Value);
+        foreach (var (name, value) in fields)
+        {
+            values[name] = value;
+        }
+
+        return new FormUrlEncodedContent(values);
     }
 
     public static Task<HttpResponseMessage> BookAsync(

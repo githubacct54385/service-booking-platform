@@ -33,6 +33,8 @@ public class Appointment
     public required string CustomerEmail { get; set; }
     /// <summary>SHA-256 of the emailed token. The token itself is never stored.</summary>
     public required string TokenHash { get; set; }
+    /// <summary>Random id from the booking form, so a repeated submit is recognised.</summary>
+    public Guid SubmissionId { get; set; }
     public AppointmentStatus Status { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset HoldExpiresAt { get; set; }
