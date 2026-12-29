@@ -30,7 +30,8 @@ public static class SampleData
             {
                 var local = today.AddDays(day).AddHours(hour);
                 var start = new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
-                db.Slots.Add(new Slot { Service = services[hour % services.Count], StartsAt = start });
+                var service = services[hour % services.Count];
+                db.Slots.Add(new Slot { Service = service, StartsAt = start, EndsAt = start.AddMinutes(service.DurationMinutes) });
             }
         }
 

@@ -1,0 +1,28 @@
+@page
+@model Booking.Web.Pages.Account.SetupModel
+@{ ViewData["Title"] = "Set up two-factor"; }
+@if (Model.RecoveryCodes.Count > 0)
+{
+    <h1>Save your recovery codes</h1>
+    <p>Each works once if you lose your phone. They are not shown again.</p>
+    <ul>
+        @foreach (var code in Model.RecoveryCodes)
+        {
+            <li><code class="recovery">@code</code></li>
+        }
+    </ul>
+    <p><a asp-page="/Owner/Index">Go to the dashboard</a></p>
+}
+else
+{
+    <h1>Set up two-factor sign-in</h1>
+    <p>Add this key to an authenticator app, then enter the code it shows.</p>
+    <p><code id="key">@Model.Key</code></p>
+    <p><a href="@Model.AppLink">Open in an authenticator app on this device</a></p>
+    <form method="post">
+        <div asp-validation-summary="All"></div>
+        <label asp-for="Code">Code</label>
+        <input asp-for="Code" autocomplete="one-time-code" />
+        <button type="submit">Turn on two-factor</button>
+    </form>
+}

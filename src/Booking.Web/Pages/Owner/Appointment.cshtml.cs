@@ -1,0 +1,52 @@
+using Booking.Web.Bookings;
+using Booking.Web.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Options;
+
+namespace Booking.Web.Pages.Owner;
+
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class AppointmentModel(AppointmentService service, IOptions<BookingOptions> options) : PageModel
+{
+    public BookingOptions Options => options.Value;
+    public Appointment? Appointment { get; private set; }
+    public List<Slot> Alternatives { get; private set; } = [];
+    public List<AppointmentEvent> History { get; private set; } = [];
+    public string? Message { get; private set; }
+
+    public Task<IActionResult> OnGetAsync(int id) => LoadAsync(id);
+
+    public async Task<IActionResult> OnPostCancelAsync(int id)
+    {
+        Message = Explain(await service.CancelAsync(id, Actor.Owner), "Cancelled.");
+        return await LoadAsync(id);
+    }
+
+    public async Task<IActionResult> OnPostMoveAsync(int id, int slotId)
+    {
+        Message = Explain(await service.MoveAsync(id, slotId, Actor.Owner), "Moved.");
+        return await LoadAsync(id);
+    }
+
+    private static string Explain(ChangeResult result, string done) => result switch
+    {
+        ChangeResult.Done => $"{done} The customer has been emailed.",
+        ChangeResult.DoneNotNotified => $"{done} The email failed, so please contact the customer yourself.",
+        ChangeResult.SlotUnavailable => "That time is no longer open.",
+        _ => "This appointment can't be changed.",
+    };
+
+    private async Task<IActionResult> LoadAsync(int id)
+    {
+        Appointment = await service.FindAsync(id);
+        if (Appointment is null)
+        {
+            return NotFound();
+        }
+
+        Alternatives = await service.AlternativesAsync(Appointment);
+        History = await service.HistoryAsync(id);
+        return Page();
+    }
+}

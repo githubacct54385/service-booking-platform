@@ -1,0 +1,18 @@
+@page
+@model Booking.Web.Pages.Owner.IndexModel
+@{ ViewData["Title"] = "Appointments"; }
+<partial name="_Nav" />
+<h1>Upcoming appointments</h1>
+@if (Model.Appointments.Count == 0)
+{
+    <p>Nothing booked yet.</p>
+}
+<ul>
+    @foreach (var a in Model.Appointments)
+    {
+        <li>
+            <a asp-page="/Owner/Appointment" asp-route-id="@a.Id">@Model.Describe(a)</a>:
+            @a.CustomerName, @a.CustomerEmail@(a.Status == AppointmentStatus.Pending ? " (not confirmed yet)" : "")
+        </li>
+    }
+</ul>

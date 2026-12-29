@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace Booking.Tests;
@@ -41,5 +42,101 @@ public class EndToEndTests(Postgres postgres)
 
         await page.GotoAsync(app.PublicUrl);
         await Assertions.Expect(page.Locator($"a[href='{href}']")).ToHaveCountAsync(0);
+    }
+
+    /// <summary>A running site on a real port, with a browser pointed at it.</summary>
+    private sealed class Site(BookingApp app, IPlaywright playwright, IBrowser browser, IPage page) : IAsyncDisposable
+    {
+        public BookingApp App => app;
+        public IPage Page => page;
+
+        public Task GoAsync(string path) => page.GotoAsync(app.PublicUrl + path);
+        public Task ClickAsync(string button) => page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).First.ClickAsync();
+        public Task SeesAsync(string text) => Assertions.Expect(page.GetByText(text).First).ToBeVisibleAsync();
+
+        public async ValueTask DisposeAsync()
+        {
+            await browser.DisposeAsync();
+            playwright.Dispose();
+            app.Dispose();
+        }
+    }
+
+    private async Task<Site> StartAsync()
+    {
+        var port = FreePort();
+        var app = new BookingApp(postgres, port: port);
+        app.UseKestrel(port);
+        app.StartServer();
+        var playwright = await Playwright.CreateAsync();
+        var browser = await playwright.Chromium.LaunchAsync(
+            new() { ExecutablePath = Environment.GetEnvironmentVariable("E2E_BROWSER_PATH") });
+        return new Site(app, playwright, browser, await browser.NewPageAsync());
+    }
+
+    /// <summary>Books and confirms through the browser, then opens the emailed manage link.</summary>
+    private static async Task OpenNewBookingAsync(Site site)
+    {
+        await site.GoAsync("");
+        await site.Page.Locator("ul.slots a").Last.ClickAsync();
+        await site.Page.GetByLabel("Name").FillAsync("Sam");
+        await site.Page.GetByLabel("Email").FillAsync("sam@example.com");
+        await site.ClickAsync("Hold this time");
+        await site.SeesAsync("Check your email");
+        await site.Page.GotoAsync(site.App.Email.Sent.Last().Link);
+        await site.ClickAsync("Confirm");
+        await site.SeesAsync("You're booked");
+        await site.Page.GotoAsync(site.App.Email.Sent.Last().Link);
+    }
+
+    [Fact]
+    public async Task Customer_reschedules_then_cancels_in_a_real_browser()
+    {
+        await using var site = await StartAsync();
+        await OpenNewBookingAsync(site);
+
+        // The furthest time, so the appointment is still outside the notice period afterwards.
+        var times = site.Page.GetByLabel("New time");
+        var last = await times.Locator("option").CountAsync() - 1;
+        await times.SelectOptionAsync(new SelectOptionValue { Index = last });
+        await site.ClickAsync("Reschedule");
+        await site.SeesAsync("Your appointment has moved.");
+
+        await site.ClickAsync("Cancel appointment");
+        await site.SeesAsync("Appointment cancelled");
+    }
+
+    [Fact]
+    public async Task Owner_sets_up_two_factor_and_manages_the_shop_in_a_real_browser()
+    {
+        await using var site = await StartAsync();
+        await OpenNewBookingAsync(site);
+        var page = site.Page;
+
+        await site.GoAsync("Owner");
+        await page.GetByLabel("Email").FillAsync(BookingApp.OwnerEmail);
+        await page.GetByLabel("Password").FillAsync(site.App.OwnerPassword);
+        await site.ClickAsync("Sign in");
+        var key = await page.Locator("#key").InnerTextAsync();
+        await page.GetByLabel("Code").FillAsync(Totp.Code(key));
+        await site.ClickAsync("Turn on two-factor");
+        await site.SeesAsync("Save your recovery codes");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Go to the dashboard" }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("Haircut|Beard trim") }).ClickAsync();
+        await site.ClickAsync("Cancel appointment");
+        await site.SeesAsync("The customer has been emailed");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Services and times" }).ClickAsync();
+        await page.GetByLabel("New service").FillAsync("Kids cut");
+        await site.ClickAsync("Add service");
+        await site.SeesAsync("Service added.");
+        await page.GetByLabel("Service", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "Kids cut" });
+        await page.GetByLabel("Starts (shop time)").FillAsync($"{DateTime.UtcNow.AddDays(60):yyyy-MM-dd}T10:00");
+        await site.ClickAsync("Add time");
+        await site.SeesAsync("Time added.");
+
+        await site.ClickAsync("Sign out");
+        await site.SeesAsync("Owner sign-in");
     }
 }

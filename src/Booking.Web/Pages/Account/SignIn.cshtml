@@ -1,0 +1,12 @@
+@page
+@model Booking.Web.Pages.Account.SignInModel
+@{ ViewData["Title"] = "Owner sign-in"; }
+<h1>Owner sign-in</h1>
+<form method="post">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="Email">Email</label>
+    <input asp-for="Email" autocomplete="username" />
+    <label asp-for="Password">Password</label>
+    <input asp-for="Password" autocomplete="current-password" />
+    <button type="submit">Sign in</button>
+</form>

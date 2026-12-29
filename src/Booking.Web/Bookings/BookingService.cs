@@ -28,7 +28,7 @@ public class BookingService(
         var now = clock.GetUtcNow();
         return db.Slots
             .Include(s => s.Service)
-            .Where(s => s.StartsAt > now && !s.Appointments.Any(a =>
+            .Where(s => s.StartsAt > now && s.RemovedAt == null && !s.Service.Retired && !s.Appointments.Any(a =>
                 a.Status == AppointmentStatus.Confirmed ||
                 (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)))
             .OrderBy(s => s.StartsAt)
@@ -70,7 +70,8 @@ public class BookingService(
     {
         var now = clock.GetUtcNow();
 
-        if (!await db.Slots.AnyAsync(s => s.Id == slotId && s.StartsAt > now))
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await db.LockOpenSlotAsync(slotId, now))
         {
             return HoldResult.SlotUnavailable;
         }
@@ -104,6 +105,7 @@ public class BookingService(
         try
         {
             await db.SaveChangesAsync();
+            await transaction.CommitAsync();
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -156,6 +158,24 @@ public class BookingService(
             .ExecuteUpdateAsync(u => u
                 .SetProperty(a => a.Status, AppointmentStatus.Confirmed)
                 .SetProperty(a => a.ConfirmedAt, now));
-        return updated == 1;
+        if (updated != 1)
+        {
+            return false;
+        }
+
+        var appointment = (await FindByTokenAsync(token))!;
+        db.AppointmentEvents.Add(new AppointmentEvent
+        {
+            AppointmentId = appointment.Id,
+            At = now,
+            Actor = Actor.Customer,
+            Action = "Confirmed",
+        });
+        await db.SaveChangesAsync();
+
+        await email.TrySendAsync(logger, appointment.CustomerEmail, "You're booked",
+            $"{ShopTime.Describe(appointment.Slot, _options)}\n\n" +
+            $"Cancel or reschedule here:\n\n{new Uri(_options.PublicUrl, $"Bookings/Manage/{token}")}");
+        return true;
     }
 }

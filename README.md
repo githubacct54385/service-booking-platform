@@ -3,17 +3,24 @@
 A small appointment booking site for a single business, using a barber shop as the example.
 ASP.NET Core Razor Pages on .NET 10, PostgreSQL, Docker.
 
-## What works so far
+## What it does
 
-A customer picks an open time, enters a name and email, and confirms through an emailed link.
-No account or password is needed. Services and times are sample data for now.
+**Customers** pick an open time, confirm through an emailed link, and can cancel or reschedule from a
+second link until 24 hours before. No account or password is needed.
 
-Still to come: cancel and reschedule, owner sign-in, and owner management of services, times and appointments.
+**The owner** signs in with a password and an authenticator code, manages services and times, and can
+move or cancel appointments. The customer is emailed, and every change is recorded with who made it.
+
+## Owner sign-in
+
+Set `Owner__Email` and `Owner__Password` in `.env` before the first start, open `/Owner`, and follow the
+two-factor setup. Save the recovery codes, then remove the password from `.env`.
+There is no registration page and no password reset.
 
 ## Run it
 
 ```sh
-cp .env.example .env    # then set POSTGRES_PASSWORD
+cp .env.example .env    # then fill it in
 docker compose up --build
 ```
 
@@ -38,11 +45,18 @@ dotnet test
 | Mail scanners confirming bookings | Opening the link does nothing until the button is pressed |
 | Slot hoarding and email flooding | Rate limit per address, cap on unconfirmed holds per email |
 | Using the form to send chosen text to strangers | The customer's name is never emailed |
+| Someone taking over the owner account | Two-factor sign-in required, lockout, rate limit, no registration |
+| Changing someone else's appointment | Found only through their secret link, never a posted id; owner pages need two-factor |
+| Disputes over who changed what | Each change is recorded with customer or owner and the time |
 | Forged requests and host names | Anti-forgery tokens, allowed host list, links built from configuration |
 | Secrets in the repository | Supplied through the environment, scanned for on every change |
 
 Each row about bookings, links and requests has an automated test in `tests/`.
 
-Known limits, to fix before any real use: the rate limit is per server and needs the real client address
-if the app sits behind a proxy, confirmation tokens appear in URLs that a proxy may log, old customer
-records are not yet deleted, and there is no privacy notice.
+Known limits, to fix before any real use:
+
+- The rate limit is per server and needs the real client address if the app sits behind a proxy.
+- Link tokens appear in URLs that a proxy may log.
+- Anyone who knows the owner's email can lock the account for 15 minutes by guessing.
+- The authenticator key is stored unencrypted in the database.
+- Old customer records are not yet deleted, and there is no privacy notice.

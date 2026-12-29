@@ -1,0 +1,49 @@
+@page "{token}"
+@model Booking.Web.Pages.Bookings.ManageModel
+@{ ViewData["Title"] = "Your appointment"; }
+@if (Model.Appointment is null)
+{
+    <h1>This link no longer works</h1>
+    <p><a href="/">See open times</a></p>
+}
+else if (Model.Appointment.Status == AppointmentStatus.Cancelled)
+{
+    <h1>Appointment cancelled</h1>
+    <p><a href="/">Book another time</a></p>
+}
+else
+{
+    <h1>Your appointment</h1>
+    <p>@Model.Summary</p>
+    @if (Model.Message is not null)
+    {
+        <p role="status">@Model.Message</p>
+    }
+    @if (Model.CanChange)
+    {
+        <h2>Reschedule</h2>
+        @if (Model.Alternatives.Count == 0)
+        {
+            <p>There are no other open times.</p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Move">
+                <label for="slotId">New time</label>
+                <select name="slotId" id="slotId">
+                    @foreach (var slot in Model.Alternatives)
+                    {
+                        <option value="@slot.Id">@Model.When(slot)</option>
+                    }
+                </select>
+                <button type="submit">Reschedule</button>
+            </form>
+        }
+        <h2>Cancel</h2>
+        <form method="post" asp-page-handler="Cancel"><button type="submit">Cancel appointment</button></form>
+    }
+    else
+    {
+        <p>It's too late to change this online. Please contact the shop.</p>
+    }
+}

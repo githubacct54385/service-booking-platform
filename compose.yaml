@@ -3,8 +3,10 @@ services:
   web:
     build: .
     ports: ["127.0.0.1:8080:8080"]
+    # Owner__Email and Owner__Password come from .env, which git ignores.
+    env_file: .env
     environment:
-      ConnectionStrings__Booking: Host=db;Database=booking;Username=booking
+      ConnectionStrings__Booking: Host=db;Database=booking;Username=booking;GSS Encryption Mode=Disable
       # Read by the database driver, so it never has to be written into the connection string.
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       Booking__PublicUrl: http://localhost:8080/

@@ -1,9 +1,20 @@
+using System.Globalization;
 using Booking.Web.Data;
 
 namespace Booking.Web.Bookings;
 
 public static class ShopTime
 {
-    public static DateTime Of(Slot slot, BookingOptions options) =>
-        TimeZoneInfo.ConvertTime(slot.StartsAt, TimeZoneInfo.FindSystemTimeZoneById(options.TimeZone)).DateTime;
+    public static TimeZoneInfo Zone(BookingOptions options) => TimeZoneInfo.FindSystemTimeZoneById(options.TimeZone);
+
+    public static DateTime Of(Slot slot, BookingOptions options) => Of(slot.StartsAt, options);
+
+    public static DateTime Of(DateTimeOffset at, BookingOptions options) =>
+        TimeZoneInfo.ConvertTime(at, Zone(options)).DateTime;
+
+    public static string Format(DateTimeOffset at, BookingOptions options) =>
+        Of(at, options).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
+
+    public static string Describe(Slot slot, BookingOptions options) =>
+        $"{slot.Service.Name}, {Format(slot.StartsAt, options)}";
 }

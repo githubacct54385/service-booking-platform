@@ -19,9 +19,13 @@ public class BookingOptions
     [Range(1, 100)]
     public int MaxPendingPerEmail { get; set; } = 2;
 
+    /// <summary>Customers can cancel or move an appointment until this long before it starts.</summary>
+    [Range(0, 720)]
+    public int NoticeHours { get; set; } = 24;
+
     /// <summary>Booking attempts allowed per client address in ten minutes.</summary>
     [Range(1, 10000)]
-    public int AttemptsPerTenMinutes { get; set; } = 5;
+    public int AttemptsPerTenMinutes { get; set; } = 10;
 
     public bool SeedSampleData { get; set; }
 }
