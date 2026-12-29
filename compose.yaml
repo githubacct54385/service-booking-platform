@@ -1,0 +1,42 @@
+# For running the app on your own machine. Not a production setup.
+services:
+  web:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      ConnectionStrings__Booking: Host=db;Database=booking;Username=booking
+      # Read by the database driver, so it never has to be written into the connection string.
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      Booking__PublicUrl: http://localhost:8080/
+      Booking__SeedSampleData: "true"
+      Smtp__Host: mail
+      Smtp__Port: "1025"
+      Smtp__From: shop@example.com
+      Smtp__AllowUnencrypted: "true"
+      DataProtection__KeyPath: /keys
+    volumes: ["keys:/keys"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    # No published port: only the other containers can reach the database.
+    environment:
+      POSTGRES_DB: booking
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "booking"]
+      interval: 2s
+      retries: 30
+
+  mail:
+    # A fake mailbox. Read the emails at http://localhost:8025
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+
+volumes:
+  db:
+  keys:

@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+header a { font-weight: 600; text-decoration: none; }
+label { display: block; margin-top: .75rem; }
+input { width: 100%; padding: .5rem; box-sizing: border-box; }
+button { margin-top: 1rem; padding: .5rem 1rem; }
+ul.slots { list-style: none; padding: 0; }
+ul.slots li { margin: .4rem 0; }
+.field-validation-error, .validation-summary-errors { color: #b00020; }

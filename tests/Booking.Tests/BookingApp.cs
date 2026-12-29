@@ -1,0 +1,112 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using Booking.Tests;
+using Booking.Web.Data;
+using Booking.Web.Email;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Testcontainers.PostgreSql;
+
+[assembly: AssemblyFixture(typeof(Postgres))]
+
+namespace Booking.Tests;
+
+/// <summary>One real PostgreSQL server for the run. Each app gets its own database.</summary>
+public sealed class Postgres : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    public string NewDatabase() =>
+        new Npgsql.NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Database = $"test_{Guid.NewGuid():N}",
+        }.ConnectionString;
+
+    public async ValueTask InitializeAsync() => await _container.StartAsync();
+
+    public ValueTask DisposeAsync() => _container.DisposeAsync();
+}
+
+public record SentEmail(string To, string Subject, string Body)
+{
+    public string Link => Regex.Match(Body, @"https?://\S+").Value;
+    public string Token => Link[(Link.LastIndexOf('/') + 1)..];
+}
+
+public class FakeEmailSender : IEmailSender
+{
+    public ConcurrentQueue<SentEmail> Sent { get; } = new();
+    public bool Fail { get; set; }
+
+    public Task SendAsync(string to, string subject, string body)
+    {
+        if (Fail)
+        {
+            throw new InvalidOperationException("Mail server is down");
+        }
+
+        Sent.Enqueue(new SentEmail(to, subject, body));
+        return Task.CompletedTask;
+    }
+}
+
+public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int? port = null)
+    : WebApplicationFactory<Program>
+{
+    private readonly string _database = postgres.NewDatabase();
+
+    public FakeEmailSender Email { get; } = new();
+    public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
+    public string PublicUrl => port is null ? "https://localhost/" : $"http://localhost:{port}/";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Booking", _database);
+        builder.UseSetting("Booking:PublicUrl", PublicUrl);
+        builder.UseSetting("Booking:SeedSampleData", "true");
+        builder.UseSetting("Booking:AttemptsPerTenMinutes", attemptsPerTenMinutes.ToString());
+        builder.UseSetting("Smtp:Host", "unused.invalid");
+        builder.UseSetting("Smtp:From", "shop@example.com");
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IEmailSender>(Email);
+            services.AddSingleton<TimeProvider>(Clock);
+        });
+    }
+
+    public HttpClient Browser() => CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost/"),
+    });
+
+    public async Task<T> QueryAsync<T>(Func<BookingDbContext, Task<T>> query)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await query(scope.ServiceProvider.GetRequiredService<BookingDbContext>());
+    }
+
+    public Task<int> FirstSlotIdAsync() =>
+        QueryAsync(db => db.Slots.OrderBy(s => s.StartsAt).Select(s => s.Id).FirstAsync());
+}
+
+public static class Forms
+{
+    public static async Task<HttpResponseMessage> SubmitAsync(
+        this HttpClient client, string url, params (string Name, string Value)[] fields)
+    {
+        var page = await client.GetStringAsync(url);
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+        var values = fields.ToDictionary(f => f.Name, f => f.Value);
+        values["__RequestVerificationToken"] = token;
+        return await client.PostAsync(url, new FormUrlEncodedContent(values));
+    }
+
+    public static Task<HttpResponseMessage> BookAsync(
+        this HttpClient client, int slotId, string email, string name = "Sam") =>
+        client.SubmitAsync($"Bookings/New/{slotId}", ("Input.Name", name), ("Input.Email", email));
+}
