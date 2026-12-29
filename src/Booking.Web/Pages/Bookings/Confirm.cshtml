@@ -1,0 +1,20 @@
+@page "{token}"
+@model Booking.Web.Pages.Bookings.ConfirmModel
+@{ ViewData["Title"] = "Confirm"; }
+@if (Model.Confirmed)
+{
+    <h1>You're booked</h1>
+    <p>@Model.Summary</p>
+}
+else if (Model.CanConfirm)
+{
+    <h1>Confirm your appointment</h1>
+    <p>@Model.Summary</p>
+    @* A button, not the link itself, confirms: mail scanners open links automatically. *@
+    <form method="post"><button type="submit">Confirm</button></form>
+}
+else
+{
+    <h1>This link no longer works</h1>
+    <p>The hold may have expired. <a href="/">Pick another time</a>.</p>
+}

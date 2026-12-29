@@ -1,0 +1,13 @@
+bin/
+obj/
+TestResults/
+.env
+.env.*
+!.env.example
+*.user
+*.pfx
+*.key
+*.pem
+appsettings.*.local.json
+.vs/
+.idea/

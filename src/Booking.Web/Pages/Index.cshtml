@@ -1,0 +1,18 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Open times"; }
+<h1>Open times</h1>
+@if (Model.Slots.Count == 0)
+{
+    <p>There are no open times right now.</p>
+}
+@foreach (var day in Model.Slots.GroupBy(s => Model.Local(s).Date))
+{
+    <h2>@day.Key.ToString("dddd, MMMM d")</h2>
+    <ul class="slots">
+        @foreach (var slot in day)
+        {
+            <li><a asp-page="/Bookings/New" asp-route-slotId="@slot.Id">@Model.Local(slot).ToString("h:mm tt"), @slot.Service.Name (@slot.Service.DurationMinutes min)</a></li>
+        }
+    </ul>
+}

@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.env
+**/.env.*
+**/*.pfx
+**/*.key
+**/*.pem
+.git
+tests/
