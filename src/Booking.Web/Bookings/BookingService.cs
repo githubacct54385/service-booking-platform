@@ -35,6 +35,10 @@ public class BookingService(
             .ToListAsync();
     }
 
+    /// <summary>A slot whether or not it is still open, to describe what someone has just held.</summary>
+    public Task<Slot?> FindSlotAsync(int slotId) =>
+        db.Slots.Include(s => s.Service).SingleOrDefaultAsync(s => s.Id == slotId);
+
     public async Task<Slot?> FindOpenSlotAsync(int slotId) =>
         (await OpenSlotsAsync()).SingleOrDefault(s => s.Id == slotId);
 

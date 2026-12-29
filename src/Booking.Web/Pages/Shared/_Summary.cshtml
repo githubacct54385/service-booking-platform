@@ -1,0 +1,9 @@
+@using Booking.Web.Bookings
+@using Booking.Web.Data
+@using Microsoft.Extensions.Options
+@model Slot
+@inject IOptions<BookingOptions> Booking
+<div class="card">
+    <h2>@Model.Service.Name</h2>
+    <p class="muted">@ShopTime.Of(Model, Booking.Value).ToString("dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture) · @ShopTime.Clock(Model, Booking.Value) · @Model.Service.DurationMinutes min</p>
+</div>

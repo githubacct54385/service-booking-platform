@@ -7,14 +7,23 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ScheduleModel(ScheduleService schedule, IOptions<BookingOptions> options) : PageModel
+public class ScheduleModel(
+    ScheduleService schedule, AppointmentService appointments, IOptions<BookingOptions> options) : PageModel
 {
     public BookingOptions Options => options.Value;
     public List<Service> Services { get; private set; } = [];
     public List<Slot> Slots { get; private set; } = [];
     public string? Message { get; private set; }
 
-    public Task OnGetAsync() => LoadAsync();
+    /// <summary>Which screen to show: times, add or services.</summary>
+    public string View { get; private set; } = "times";
+    public DayPicker Days { get; private set; } = new([], null);
+    public HashSet<int> Booked { get; private set; } = [];
+
+    [BindProperty(SupportsGet = true)]
+    public DateOnly? Day { get; set; }
+
+    public Task OnGetAsync(string? view) => LoadAsync(view is "add" or "services" ? view : "times");
 
     public async Task OnPostAddServiceAsync(string? name, int minutes)
     {
@@ -28,28 +37,32 @@ public class ScheduleModel(ScheduleService schedule, IOptions<BookingOptions> op
             Message = "Service added.";
         }
 
-        await LoadAsync();
+        await LoadAsync("services");
     }
 
     public async Task OnPostRetireAsync(int id)
     {
         await schedule.RetireServiceAsync(id);
         Message = "Service retired. Existing appointments are unaffected.";
-        await LoadAsync();
+        await LoadAsync("services");
     }
 
     public async Task OnPostAddSlotAsync(int serviceId, DateTime startsAt)
     {
-        Message = Explain(
-            ModelState.IsValid ? await schedule.AddSlotAsync(serviceId, startsAt) : ScheduleResult.Invalid,
-            "Time added.");
-        await LoadAsync();
+        var added = ModelState.IsValid ? await schedule.AddSlotAsync(serviceId, startsAt) : ScheduleResult.Invalid;
+        Message = Explain(added, "Time added.");
+        if (added == ScheduleResult.Done)
+        {
+            Day = DateOnly.FromDateTime(startsAt);
+        }
+
+        await LoadAsync(added == ScheduleResult.Done ? "times" : "add");
     }
 
     public async Task OnPostRemoveSlotAsync(int id)
     {
         Message = Explain(await schedule.RemoveSlotAsync(id), "Time removed.");
-        await LoadAsync();
+        await LoadAsync("times");
     }
 
     private static string Explain(ScheduleResult result, string done) => result switch
@@ -61,9 +74,13 @@ public class ScheduleModel(ScheduleService schedule, IOptions<BookingOptions> op
         _ => "That isn't a valid time.",
     };
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(string view)
     {
+        View = view;
         Services = await schedule.ServicesAsync();
-        Slots = await schedule.UpcomingSlotsAsync();
+        var upcoming = await schedule.UpcomingSlotsAsync();
+        Days = DayPicker.For(upcoming.Select(s => ShopTime.Day(s, options.Value)), Day);
+        Slots = [.. upcoming.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
+        Booked = [.. (await appointments.UpcomingAsync()).Select(a => a.SlotId)];
     }
 }

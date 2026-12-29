@@ -1,18 +1,35 @@
 @page
+@using System.Globalization
 @model IndexModel
-@{ ViewData["Title"] = "Open times"; }
-<h1>Open times</h1>
-@if (Model.Slots.Count == 0)
+@{ ViewData["Title"] = "Book a time"; }
+<h1>Book your chair</h1>
+@if (Model.Selected is null)
 {
-    <p>There are no open times right now.</p>
+    <div class="notice">
+        <p class="mark" aria-hidden="true">–</p>
+        <h2>No open times</h2>
+        <p class="muted">Check back soon.</p>
+    </div>
 }
-@foreach (var day in Model.Slots.GroupBy(s => Model.Local(s).Date))
+else
 {
-    <h2>@day.Key.ToString("dddd, MMMM d")</h2>
-    <ul class="slots">
-        @foreach (var slot in day)
+    <h2>Choose a service</h2>
+    <nav class="services" aria-label="Service">
+        @foreach (var choice in Model.Services)
         {
-            <li><a asp-page="/Bookings/New" asp-route-slotId="@slot.Id">@Model.Local(slot).ToString("h:mm tt"), @slot.Service.Name (@slot.Service.DurationMinutes min)</a></li>
+            <a asp-page="/Index" asp-route-service="@choice.Service.Id" aria-current="@(choice.Service.Id == Model.Selected.Id ? "true" : null)">
+                <strong>@choice.Service.Name</strong>
+                <span class="muted">@choice.Service.DurationMinutes min</span>
+                <span class="next">Next: @choice.Next.ToString("ddd h:mm tt", CultureInfo.InvariantCulture)</span>
+            </a>
         }
-    </ul>
+    </nav>
+    <h2>@Model.Days!.Selected!.Value.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</h2>
+    <partial name="_Days" model="Model.Days" />
+    <form method="get" class="pick">
+        <partial name="_Times" model='(Model.Times, "slot")' />
+        <div class="actions">
+            <button type="submit" class="button primary" data-label="Continue">Continue</button>
+        </div>
+    </form>
 }

@@ -36,7 +36,7 @@ public class CustomerChangeTests(Postgres postgres)
 
         Assert.Contains("Appointment cancelled", page);
         Assert.Equal(AppointmentStatus.Cancelled, (await app.AppointmentAsync(id)).Status);
-        Assert.Contains($"href=\"/Bookings/New/{slot}\"", await app.Browser().GetStringAsync("/"));
+        Assert.Contains(BookingApp.Offer(slot), await app.HomeForAsync(slot));
         Assert.Equal(["Customer: Confirmed", "Customer: Cancelled"], await app.HistoryAsync(id));
         Assert.Equal("Your appointment is cancelled", app.Email.Sent.Last().Subject);
     }
@@ -52,9 +52,8 @@ public class CustomerChangeTests(Postgres postgres)
 
         Assert.Contains("Your appointment has moved.", page);
         Assert.Equal(newSlot, (await app.AppointmentAsync(id)).SlotId);
-        var home = await app.Browser().GetStringAsync("/");
-        Assert.Contains($"href=\"/Bookings/New/{oldSlot}\"", home);
-        Assert.DoesNotContain($"href=\"/Bookings/New/{newSlot}\"", home);
+        Assert.Contains(BookingApp.Offer(oldSlot), await app.HomeForAsync(oldSlot));
+        Assert.DoesNotContain(BookingApp.Offer(newSlot), await app.HomeForAsync(newSlot));
     }
 
     [Fact]

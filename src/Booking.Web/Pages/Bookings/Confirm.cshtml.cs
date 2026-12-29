@@ -11,7 +11,8 @@ public class ConfirmModel(BookingService bookings, IOptions<BookingOptions> opti
 {
     public bool Confirmed { get; private set; }
     public bool CanConfirm { get; private set; }
-    public string Summary { get; private set; } = "";
+    public Slot? Slot { get; private set; }
+    public BookingOptions Options => options.Value;
 
     public Task OnGetAsync(string token) => LoadAsync(token);
 
@@ -31,6 +32,6 @@ public class ConfirmModel(BookingService bookings, IOptions<BookingOptions> opti
 
         Confirmed = appointment.Status == AppointmentStatus.Confirmed;
         CanConfirm = bookings.CanConfirm(appointment);
-        Summary = ShopTime.Describe(appointment.Slot, options.Value);
+        Slot = appointment.Slot;
     }
 }

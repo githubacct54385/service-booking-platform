@@ -7,7 +7,7 @@ namespace Booking.Tests;
 
 public class EndToEndTests(Postgres postgres)
 {
-    private static int FreePort()
+    internal static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -28,20 +28,21 @@ public class EndToEndTests(Postgres postgres)
         var page = await browser.NewPageAsync();
 
         await page.GotoAsync(app.PublicUrl);
-        var first = page.Locator("ul.slots a").First;
-        var href = await first.GetAttributeAsync("href");
+        var first = page.Locator(".times label").First;
+        var slot = await first.Locator("input").GetAttributeAsync("value");
         await first.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Continue ·") }).ClickAsync();
         await page.GetByLabel("Name").FillAsync("Sam");
         await page.GetByLabel("Email").FillAsync("sam@example.com");
         await page.GetByRole(AriaRole.Button, new() { Name = "Hold this time" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Check your email" })).ToBeVisibleAsync();
 
         await page.GotoAsync(app.Email.Sent.Single().Link);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Confirm" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Confirm appointment" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "You're booked" })).ToBeVisibleAsync();
 
         await page.GotoAsync(app.PublicUrl);
-        await Assertions.Expect(page.Locator($"a[href='{href}']")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator($"input[name=slot][value='{slot}']")).ToHaveCountAsync(0);
     }
 
     /// <summary>A running site on a real port, with a browser pointed at it.</summary>
@@ -78,13 +79,16 @@ public class EndToEndTests(Postgres postgres)
     private static async Task OpenNewBookingAsync(Site site)
     {
         await site.GoAsync("");
-        await site.Page.Locator("ul.slots a").Last.ClickAsync();
+        // The furthest day, so the appointment is outside the notice period.
+        await site.Page.Locator(".days a").Last.ClickAsync();
+        await site.Page.Locator(".times label").First.ClickAsync();
+        await site.Page.Locator(".pick button").ClickAsync();
         await site.Page.GetByLabel("Name").FillAsync("Sam");
         await site.Page.GetByLabel("Email").FillAsync("sam@example.com");
         await site.ClickAsync("Hold this time");
         await site.SeesAsync("Check your email");
         await site.Page.GotoAsync(site.App.Email.Sent.Last().Link);
-        await site.ClickAsync("Confirm");
+        await site.ClickAsync("Confirm appointment");
         await site.SeesAsync("You're booked");
         await site.Page.GotoAsync(site.App.Email.Sent.Last().Link);
     }
@@ -95,14 +99,15 @@ public class EndToEndTests(Postgres postgres)
         await using var site = await StartAsync();
         await OpenNewBookingAsync(site);
 
-        // The furthest time, so the appointment is still outside the notice period afterwards.
-        var times = site.Page.GetByLabel("New time");
-        var last = await times.Locator("option").CountAsync() - 1;
-        await times.SelectOptionAsync(new SelectOptionValue { Index = last });
-        await site.ClickAsync("Reschedule");
+        // Stay on a far day, so the appointment is still outside the notice period afterwards.
+        await site.Page.Locator(".days a").Last.ClickAsync();
+        await site.Page.Locator(".times label").First.ClickAsync();
+        await site.Page.Locator(".pick button").ClickAsync();
         await site.SeesAsync("Your appointment has moved.");
 
+        // Cancelling asks first.
         await site.ClickAsync("Cancel appointment");
+        await site.ClickAsync("Yes, cancel it");
         await site.SeesAsync("Appointment cancelled");
     }
 
@@ -127,10 +132,12 @@ public class EndToEndTests(Postgres postgres)
         await site.ClickAsync("Cancel appointment");
         await site.SeesAsync("The customer has been emailed");
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Services and times" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Services", Exact = true }).ClickAsync();
         await page.GetByLabel("New service").FillAsync("Kids cut");
         await site.ClickAsync("Add service");
         await site.SeesAsync("Service added.");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Times", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "+ Add a time" }).ClickAsync();
         await page.GetByLabel("Service", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "Kids cut" });
         await page.GetByLabel("Starts (shop time)").FillAsync($"{DateTime.UtcNow.AddDays(60):yyyy-MM-dd}T10:00");
         await site.ClickAsync("Add time");

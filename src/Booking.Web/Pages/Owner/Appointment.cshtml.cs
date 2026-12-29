@@ -1,5 +1,6 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Email;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,8 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class AppointmentModel(AppointmentService service, IOptions<BookingOptions> options) : PageModel
+public class AppointmentModel(
+    AppointmentService service, IOptions<BookingOptions> options, IOptions<SmtpOptions> smtp) : PageModel
 {
     public BookingOptions Options => options.Value;
     public Appointment? Appointment { get; private set; }
@@ -29,9 +31,10 @@ public class AppointmentModel(AppointmentService service, IOptions<BookingOption
         return await LoadAsync(id);
     }
 
-    private static string Explain(ChangeResult result, string done) => result switch
+    private string Explain(ChangeResult result, string done) => result switch
     {
-        ChangeResult.Done => $"{done} The customer has been emailed.",
+        ChangeResult.Done when smtp.Value.Enabled => $"{done} The customer has been emailed.",
+        ChangeResult.Done => $"{done} An email would be sent to {Appointment?.CustomerEmail ?? "the customer"}.",
         ChangeResult.DoneNotNotified => $"{done} The email failed, so please contact the customer yourself.",
         ChangeResult.SlotUnavailable => "That time is no longer open.",
         _ => "This appointment can't be changed.",

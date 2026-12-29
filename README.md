@@ -11,6 +11,38 @@ second link until 24 hours before. No account or password is needed.
 **The owner** signs in with a password and an authenticator code, manages services and times, and can
 move or cancel appointments. The customer is emailed, and every change is recorded with who made it.
 
+**Installable.** It works on phones, tablets and computers, and can be added to a home screen as an app.
+Offline it shows a notice. No page with anyone's details is stored on the device.
+
+## Demo mode
+
+With no `Smtp__Host` set, nothing is emailed. The booking page says an email would be sent and shows the
+confirmation link on screen, so the whole flow can be tried without a domain or an email service.
+
+Anyone can then confirm a booking under any address, so set up email before real customers use it.
+The app logs a warning at startup while it is in demo mode. `compose.yaml` sets up a local test mailbox,
+so to see demo mode locally, remove the `Smtp__` lines there.
+
+## Going live
+
+Each of these is a setting on the host. Keep secrets there and out of the repository.
+
+| Setting | What to put |
+|---|---|
+| `Booking__ShopName` | The shop's name, shown on every page and on the installed app |
+| `Booking__TimeZone` | For example `America/Los_Angeles` |
+| `Booking__PublicUrl` | The site's `https://` address, used in emailed links |
+| `AllowedHosts` | The same address without `https://` |
+| `ConnectionStrings__Booking` and `PGPASSWORD` | Your PostgreSQL server |
+| `Smtp__Host`, `Smtp__From`, `Smtp__Username`, `Smtp__Password` | Your email service |
+
+For email with [Resend](https://resend.com): verify your domain there (add the SPF and DKIM records it
+gives you, plus a DMARC record), then use `smtp.resend.com`, port 587, username `resend`, and an API key
+as the password. `Smtp__From` must be an address on that domain.
+
+Also leave `Booking__SeedSampleData` unset, so no made-up times appear, and replace the placeholder
+"YS" icons in `wwwroot/icons`.
+
 ## Owner sign-in
 
 Set `Owner__Email` and `Owner__Password` in `.env` before the first start, open `/Owner`, and follow the

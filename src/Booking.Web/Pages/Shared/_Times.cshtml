@@ -1,0 +1,19 @@
+@using Booking.Web.Bookings
+@using Booking.Web.Data
+@using Microsoft.Extensions.Options
+@model (List<Slot> Slots, string Name)
+@inject IOptions<BookingOptions> Booking
+@foreach (var part in Model.Slots.GroupBy(s => ShopTime.Of(s, Booking.Value).Hour < 12 ? "Morning" : "Afternoon"))
+{
+    <fieldset class="times">
+        <legend>@part.Key</legend>
+        @foreach (var slot in part)
+        {
+            var day = ShopTime.Of(slot, Booking.Value).ToString("ddd", System.Globalization.CultureInfo.InvariantCulture);
+            <label>
+                <input type="radio" name="@Model.Name" value="@slot.Id" data-pick="@day @ShopTime.Clock(slot, Booking.Value)" required />
+                <span>@ShopTime.Clock(slot, Booking.Value)</span>
+            </label>
+        }
+    </fieldset>
+}
