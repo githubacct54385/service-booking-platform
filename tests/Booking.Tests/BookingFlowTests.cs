@@ -60,7 +60,7 @@ public class BookingFlowTests(Postgres postgres)
         {
             await using var scope = app.Services.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<BookingService>()
-                .HoldAsync(slot, "Sam", $"person{i}@example.com");
+                .HoldAsync(slot, "Sam", $"person{i}@example.com", Guid.NewGuid());
         }));
 
         Assert.Single(results, r => r == HoldResult.Held);
@@ -136,5 +136,65 @@ public class BookingFlowTests(Postgres postgres)
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Empty(await Statuses(app));
+    }
+
+    private static (string, string)[] Details(string email) => [("Input.Name", "Sam"), ("Input.Email", email)];
+
+    [Fact]
+    public async Task Sending_the_same_form_again_succeeds_without_a_second_email()
+    {
+        using var app = new BookingApp(postgres);
+        var client = app.Browser();
+        var url = $"Bookings/New/{await app.FirstSlotIdAsync()}";
+        var form = await client.FillAsync(url, Details("sam@example.com"));
+
+        await client.PostAsync(url, form);
+        var again = await client.PostAsync(url, form);
+
+        Assert.Contains("Check your email", await again.Content.ReadAsStringAsync());
+        Assert.Single(app.Email.Sent);
+        Assert.Equal([AppointmentStatus.Pending], await Statuses(app));
+    }
+
+    [Fact]
+    public async Task Copies_of_one_submission_arriving_together_all_succeed()
+    {
+        using var app = new BookingApp(postgres);
+        var slot = await app.FirstSlotIdAsync();
+        var submission = Guid.NewGuid();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<BookingService>()
+                .HoldAsync(slot, "Sam", "sam@example.com", submission);
+        }));
+
+        Assert.All(results, r => Assert.Equal(HoldResult.Held, r));
+        Assert.Single(app.Email.Sent);
+    }
+
+    [Theory]
+    [InlineData("sam@example.com", false)] // a new form for the same email: must not reveal who holds the slot
+    [InlineData("other@example.com", true)] // the same form id with different details
+    public async Task Only_an_exact_repeat_is_treated_as_one(string email, bool reuseForm)
+    {
+        using var app = new BookingApp(postgres);
+        var client = app.Browser();
+        var url = $"Bookings/New/{await app.FirstSlotIdAsync()}";
+        var first = await client.FillAsync(url, Details("sam@example.com"));
+        var values = System.Web.HttpUtility.ParseQueryString(await first.ReadAsStringAsync());
+        // Prepared before the slot is taken, since the form disappears afterwards.
+        var fresh = await client.FillAsync(url, Details(email));
+        values["Input.Email"] = email;
+        var second = reuseForm
+            ? new FormUrlEncodedContent(values.AllKeys.ToDictionary(k => k!, k => values[k]!))
+            : fresh;
+        await client.PostAsync(url, first);
+
+        var response = await client.PostAsync(url, second);
+
+        Assert.Contains("no longer available", await response.Content.ReadAsStringAsync());
+        Assert.Single(app.Email.Sent);
     }
 }

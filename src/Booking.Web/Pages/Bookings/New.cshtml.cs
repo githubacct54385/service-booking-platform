@@ -17,6 +17,8 @@ public class NewModel(BookingService bookings, IOptions<BookingOptions> options)
 
         [Required, EmailAddress, StringLength(254)]
         public string Email { get; set; } = "";
+
+        public Guid SubmissionId { get; set; }
     }
 
     [BindProperty]
@@ -28,32 +30,35 @@ public class NewModel(BookingService bookings, IOptions<BookingOptions> options)
         ? ""
         : ShopTime.Of(Slot, options.Value).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
 
-    public async Task OnGetAsync(int slotId) => Slot = await bookings.FindOpenSlotAsync(slotId);
+    public async Task OnGetAsync(int slotId)
+    {
+        Input.SubmissionId = Guid.NewGuid();
+        Slot = await bookings.FindOpenSlotAsync(slotId);
+    }
 
     public async Task<IActionResult> OnPostAsync(int slotId)
     {
-        Slot = await bookings.FindOpenSlotAsync(slotId);
-        if (Slot is null || !ModelState.IsValid)
-        {
-            return Page();
-        }
-
         // The attribute above accepts some things the mail library can't send to.
-        if (!MimeKit.MailboxAddress.TryParse(Input.Email, out var parsed) || parsed.Address != Input.Email.Trim())
+        if (ModelState.IsValid &&
+            (!MimeKit.MailboxAddress.TryParse(Input.Email, out var parsed) || parsed.Address != Input.Email.Trim()))
         {
             ModelState.AddModelError("Input.Email", "Enter a valid email address.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            Slot = await bookings.FindOpenSlotAsync(slotId);
             return Page();
         }
 
-        switch (await bookings.HoldAsync(slotId, Input.Name, Input.Email))
+        // Don't check availability first: a repeated submit finds its own slot already taken.
+        switch (await bookings.HoldAsync(slotId, Input.Name, Input.Email, Input.SubmissionId))
         {
             case HoldResult.Held:
                 Sent = true;
                 break;
-            case HoldResult.SlotUnavailable:
-                Slot = null;
-                break;
             case HoldResult.TooManyPending:
+                Slot = await bookings.FindOpenSlotAsync(slotId);
                 ModelState.AddModelError("", "Confirm the times you're already holding, or wait for them to expire.");
                 break;
         }
