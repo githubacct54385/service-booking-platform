@@ -1,18 +1,37 @@
 @page
+@using System.Globalization
 @model Booking.Web.Pages.Owner.IndexModel
-@{ ViewData["Title"] = "Appointments"; }
-<partial name="_Nav" />
-<h1>Upcoming appointments</h1>
-@if (Model.Appointments.Count == 0)
+@{ ViewData["Title"] = "Appointments"; ViewData["Tab"] = "appointments"; }
+<h1 id="appointments">Appointments</h1>
+@if (Model.Days.Selected is not { } day)
 {
-    <p>Nothing booked yet.</p>
+    <p class="muted">No upcoming times. Add some under Times.</p>
 }
-<ul>
-    @foreach (var a in Model.Appointments)
-    {
-        <li>
-            <a asp-page="/Owner/Appointment" asp-route-id="@a.Id">@Model.Describe(a)</a>:
-            @a.CustomerName, @a.CustomerEmail@(a.Status == AppointmentStatus.Pending ? " (not confirmed yet)" : "")
-        </li>
-    }
-</ul>
+else
+{
+    <partial name="_Days" model="Model.Days" />
+    <h2>@day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</h2>
+    <ul class="rows">
+        @foreach (var row in Model.Rows)
+        {
+            <li>
+                @if (row.Appointment is { } a)
+                {
+                    <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
+                        <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
+                        <span><b>@a.CustomerName</b><small>@row.Slot.Service.Name · @a.CustomerEmail</small></span>
+                        <em>@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : "Confirmed")</em>
+                    </a>
+                }
+                else
+                {
+                    <div class="row">
+                        <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
+                        <span><b>Open</b><small>@row.Slot.Service.Name</small></span>
+                        <small>Free</small>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+}

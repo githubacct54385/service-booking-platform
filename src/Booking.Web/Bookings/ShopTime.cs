@@ -12,6 +12,11 @@ public static class ShopTime
     public static DateTime Of(DateTimeOffset at, BookingOptions options) =>
         TimeZoneInfo.ConvertTime(at, Zone(options)).DateTime;
 
+    public static DateOnly Day(Slot slot, BookingOptions options) => DateOnly.FromDateTime(Of(slot, options));
+
+    public static string Clock(Slot slot, BookingOptions options) =>
+        Of(slot, options).ToString("h:mm tt", CultureInfo.InvariantCulture);
+
     public static string Format(DateTimeOffset at, BookingOptions options) =>
         Of(at, options).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
 

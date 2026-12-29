@@ -1,13 +1,53 @@
+@using Booking.Web.Bookings
+@using Microsoft.Extensions.Options
+@inject IOptions<BookingOptions> Booking
+@{
+    var shop = Booking.Value.ShopName;
+    var tab = ViewData["Tab"] as string;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Book an appointment</title>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141416" />
+    <title>@ViewData["Title"] - @shop</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <script src="/js/app.js" defer></script>
 </head>
-<body>
-    <header><a href="/">Book an appointment</a></header>
-    <main>@RenderBody()</main>
+<body class="@(tab is null ? null : "owner")">
+    <header class="bar">
+        <a class="brand" href="/">@shop</a>
+        @if (tab is not null)
+        {
+            <form method="post" asp-page="/Account/SignOut"><button type="submit" class="pill">Sign out</button></form>
+        }
+        else
+        {
+            <button type="button" class="pill" data-install hidden>Install app</button>
+        }
+    </header>
+    @if (tab is not null)
+    {
+        <nav class="tabs" aria-label="Owner">
+            <a asp-page="/Owner/Index" aria-current="@(tab == "appointments" ? "page" : null)">Appointments</a>
+            <a asp-page="/Owner/Schedule" asp-route-view="times" aria-current="@(tab == "times" ? "page" : null)">Times</a>
+            <a asp-page="/Owner/Schedule" asp-route-view="services" aria-current="@(tab == "services" ? "page" : null)">Services</a>
+        </nav>
+    }
+    <main class="@(ViewData["Layout"] as string)">@RenderBody()</main>
+
+    <div id="install-help" class="sheet" popover>
+        <h2>Add to home screen</h2>
+        <ol>
+            <li>Tap the Share button in your browser.</li>
+            <li>Choose “Add to Home Screen”.</li>
+            <li>Tap “Add”.</li>
+        </ol>
+        <button type="button" class="button primary" popovertarget="install-help" popovertargetaction="hide">Got it</button>
+    </div>
 </body>
 </html>

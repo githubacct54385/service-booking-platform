@@ -30,6 +30,7 @@ public class OwnerManagementTests(Postgres postgres)
 
         Assert.Contains("Time added.", page);
         Assert.Contains("Hot towel shave", await app.Browser().GetStringAsync("/"));
+        Assert.Contains("Hot towel shave", await owner.Client.GetStringAsync("Owner/Schedule?view=services"));
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public class OwnerManagementTests(Postgres postgres)
 
         Assert.Contains("Someone has booked", refused);
         Assert.Contains("Time removed.", removed);
-        Assert.DoesNotContain($"href=\"/Bookings/New/{open}\"", await app.Browser().GetStringAsync("/"));
+        Assert.DoesNotContain(BookingApp.Offer(open), await app.HomeForAsync(open));
         Assert.Equal(AppointmentStatus.Confirmed, (await app.AppointmentAsync(id)).Status);
         Assert.Contains("no longer available", await app.Browser().GetStringAsync($"Bookings/New/{open}"));
     }

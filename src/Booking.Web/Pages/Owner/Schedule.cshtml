@@ -1,55 +1,79 @@
 @page
+@using System.Globalization
 @model Booking.Web.Pages.Owner.ScheduleModel
-@{ ViewData["Title"] = "Services and times"; }
-<partial name="_Nav" />
-<h1>Services and times</h1>
+@{
+    ViewData["Title"] = Model.View == "services" ? "Services" : "Times";
+    ViewData["Tab"] = Model.View == "services" ? "services" : "times";
+}
+<h1>@(Model.View switch { "services" => "Services", "add" => "Add a time", _ => "Times" })</h1>
 @if (Model.Message is not null)
 {
-    <p role="status">@Model.Message</p>
+    <p role="status" class="card">@Model.Message</p>
 }
-<h2>Services</h2>
-<ul>
-    @foreach (var service in Model.Services)
-    {
-        <li>
-            @service.Name (@service.DurationMinutes min)
-            <form method="post" asp-page-handler="Retire" class="inline">
-                <input type="hidden" name="id" value="@service.Id" />
-                <button type="submit">Retire</button>
-            </form>
-        </li>
-    }
-</ul>
-<form method="post" asp-page-handler="AddService">
-    <label for="name">New service</label>
-    <input name="name" id="name" maxlength="100" required />
-    <label for="minutes">Minutes</label>
-    <input name="minutes" id="minutes" type="number" min="5" max="480" value="30" required />
-    <button type="submit">Add service</button>
-</form>
-<h2>Add a time</h2>
-<form method="post" asp-page-handler="AddSlot">
-    <label for="serviceId">Service</label>
-    <select name="serviceId" id="serviceId">
+@if (Model.View == "services")
+{
+    <ul class="rows">
         @foreach (var service in Model.Services)
         {
-            <option value="@service.Id">@service.Name</option>
+            <li class="row">
+                <span><b>@service.Name</b><small>@service.DurationMinutes min</small></span>
+                <form method="post" asp-page-handler="Retire">
+                    <input type="hidden" name="id" value="@service.Id" />
+                    <button type="submit" class="button small">Retire</button>
+                </form>
+            </li>
         }
-    </select>
-    <label for="startsAt">Starts (shop time)</label>
-    <input name="startsAt" id="startsAt" type="datetime-local" required />
-    <button type="submit">Add time</button>
-</form>
-<h2>Upcoming times</h2>
-<ul>
-    @foreach (var slot in Model.Slots)
+    </ul>
+    <h2>New service</h2>
+    <form method="post" asp-page-handler="AddService" class="stack">
+        <label for="name">New service</label>
+        <input name="name" id="name" maxlength="100" required />
+        <label for="minutes">Minutes</label>
+        <input name="minutes" id="minutes" type="number" min="5" max="480" value="30" required />
+        <button type="submit" class="button primary">Add service</button>
+    </form>
+}
+else if (Model.View == "add")
+{
+    <form method="post" asp-page-handler="AddSlot" class="stack fill">
+        <label for="serviceId">Service</label>
+        <select name="serviceId" id="serviceId">
+            @foreach (var service in Model.Services)
+            {
+                <option value="@service.Id">@service.Name</option>
+            }
+        </select>
+        <label for="startsAt">Starts (shop time)</label>
+        <input name="startsAt" id="startsAt" type="datetime-local" required />
+        <div class="actions"><button type="submit" class="button primary">Add time</button></div>
+    </form>
+}
+else
+{
+    @if (Model.Days.Selected is { } day)
     {
-        <li data-slot="@slot.Id">
-            @ShopTime.Describe(slot, Model.Options)
-            <form method="post" asp-page-handler="RemoveSlot" class="inline">
-                <input type="hidden" name="id" value="@slot.Id" />
-                <button type="submit">Remove</button>
-            </form>
-        </li>
+        <partial name="_Days" model="Model.Days" />
+        <h2>@day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</h2>
+        <ul class="rows">
+            @foreach (var slot in Model.Slots)
+            {
+                var booked = Model.Booked.Contains(slot.Id);
+                <li class="row" data-slot="@slot.Id">
+                    <span><b>@ShopTime.Clock(slot, Model.Options)</b><small>@slot.Service.Name · @(booked ? "booked" : "free")</small></span>
+                    @if (!booked)
+                    {
+                        <form method="post" asp-page-handler="RemoveSlot" asp-route-day="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+                            <input type="hidden" name="id" value="@slot.Id" />
+                            <button type="submit" class="button small">Remove</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
     }
-</ul>
+    else
+    {
+        <p class="muted">No upcoming times.</p>
+    }
+    <a class="button primary" asp-page="/Owner/Schedule" asp-route-view="add">+ Add a time</a>
+}

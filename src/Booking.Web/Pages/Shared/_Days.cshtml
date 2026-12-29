@@ -1,0 +1,22 @@
+@using System.Globalization
+@using Booking.Web.Pages
+@model DayPicker
+<nav class="days" aria-label="Day">
+    @foreach (var day in Model.Days)
+    {
+        var route = new Dictionary<string, string?>(Context.Request.Query.ToDictionary(q => q.Key, q => (string?)q.Value))
+        {
+            ["day"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        };
+        route.Remove("handler");
+        <a href="@(QueryString.Create(route).Value)" aria-current="@(day == Model.Selected ? "date" : null)">
+            <span>@day.ToString("ddd", CultureInfo.InvariantCulture)</span>
+            <strong>@day.Day</strong>
+            <span class="month">@day.ToString("MMM", CultureInfo.InvariantCulture)</span>
+            @if (Model.Marked?.Contains(day) == true)
+            {
+                <i class="dot" title="Has bookings"></i>
+            }
+        </a>
+    }
+</nav>

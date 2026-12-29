@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -34,13 +35,14 @@ public class SmtpOptions
 {
     public const string Section = "Smtp";
 
-    [Required]
-    public required string Host { get; set; }
+    /// <summary>Leave empty until there is an email service. The site then runs as a demo.</summary>
+    public string? Host { get; set; }
 
     public int Port { get; set; } = 587;
 
-    [Required]
-    public required string From { get; set; }
+    public string? From { get; set; }
+
+    public bool Enabled => !string.IsNullOrWhiteSpace(Host);
 
     public string? Username { get; set; }
 
@@ -57,13 +59,13 @@ public class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
     {
         var smtp = options.Value;
         using var message = new MimeMessage();
-        message.From.Add(MailboxAddress.Parse(smtp.From));
+        message.From.Add(MailboxAddress.Parse(smtp.From!));
         message.To.Add(MailboxAddress.Parse(to));
         message.Subject = subject;
         message.Body = new TextPart("plain") { Text = body };
 
         using var client = new MailKit.Net.Smtp.SmtpClient();
-        await client.ConnectAsync(smtp.Host, smtp.Port,
+        await client.ConnectAsync(smtp.Host!, smtp.Port,
             smtp.AllowUnencrypted ? SecureSocketOptions.None : SecureSocketOptions.StartTls);
         if (!string.IsNullOrEmpty(smtp.Username))
         {
@@ -73,4 +75,26 @@ public class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
         await client.SendAsync(new MailKit.SendRequest(message));
         await client.DisconnectAsync(true);
     }
+}
+
+/// <summary>What a demo would have emailed during this request, so the page can offer it instead.</summary>
+public class DemoOutbox
+{
+    public string? Link { get; set; }
+}
+
+/// <summary>
+/// Used while no email service is set up: nothing is sent. The link is kept only in memory for the
+/// length of the request, and is never logged.
+/// </summary>
+public partial class DemoEmailSender(DemoOutbox outbox) : IEmailSender
+{
+    public Task SendAsync(string to, string subject, string body)
+    {
+        outbox.Link = Url().Match(body) is { Success: true } url ? url.Value : null;
+        return Task.CompletedTask;
+    }
+
+    [GeneratedRegex(@"https?://\S+")]
+    private static partial Regex Url();
 }

@@ -7,9 +7,30 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class IndexModel(AppointmentService service, IOptions<BookingOptions> options) : PageModel
+public class IndexModel(
+    AppointmentService service, ScheduleService schedule, IOptions<BookingOptions> options) : PageModel
 {
-    public List<Appointment> Appointments { get; private set; } = [];
-    public string Describe(Appointment a) => ShopTime.Describe(a.Slot, options.Value);
-    public async Task OnGetAsync() => Appointments = await service.UpcomingAsync();
+    public record Row(Slot Slot, Appointment? Appointment);
+
+    public BookingOptions Options => options.Value;
+    public DayPicker Days { get; private set; } = new([], null);
+    public List<Row> Rows { get; private set; } = [];
+
+    public async Task OnGetAsync(DateOnly? day)
+    {
+        var appointments = await service.UpcomingAsync();
+        var bySlot = appointments.ToDictionary(a => a.SlotId);
+        var rows = (await schedule.UpcomingSlotsAsync())
+            .Select(slot => new Row(slot, bySlot.GetValueOrDefault(slot.Id)))
+            .ToList();
+
+        DateOnly DayOf(Slot slot) => ShopTime.Day(slot, options.Value);
+        var booked = appointments.Select(a => DayOf(a.Slot)).ToHashSet();
+        // Opens on the first day that has someone coming, so a booking is never a tap away unseen.
+        Days = DayPicker.For(rows.Select(r => DayOf(r.Slot)), day, booked.Count > 0 ? booked.Min() : null) with
+        {
+            Marked = booked,
+        };
+        Rows = [.. rows.Where(r => DayOf(r.Slot) == Days.Selected)];
+    }
 }

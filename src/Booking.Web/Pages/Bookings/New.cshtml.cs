@@ -1,14 +1,15 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Email;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
 
 namespace Booking.Web.Pages.Bookings;
 
-public class NewModel(BookingService bookings, IOptions<BookingOptions> options) : PageModel
+public class NewModel(
+    BookingService bookings, IOptions<BookingOptions> options, IOptions<SmtpOptions> smtp, DemoOutbox outbox) : PageModel
 {
     public class Form
     {
@@ -26,9 +27,13 @@ public class NewModel(BookingService bookings, IOptions<BookingOptions> options)
 
     public Slot? Slot { get; private set; }
     public bool Sent { get; private set; }
-    public string When => Slot is null
-        ? ""
-        : ShopTime.Of(Slot, options.Value).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
+    public int HoldMinutes => options.Value.HoldMinutes;
+    public bool Demo => !smtp.Value.Enabled;
+
+    /// <summary>Set only in a demo, where there is no email to carry the link.</summary>
+    public string? DemoLink => Demo ? outbox.Link : null;
+
+    public BookingOptions Options => options.Value;
 
     public async Task OnGetAsync(int slotId)
     {
@@ -56,6 +61,7 @@ public class NewModel(BookingService bookings, IOptions<BookingOptions> options)
         {
             case HoldResult.Held:
                 Sent = true;
+                Slot = await bookings.FindSlotAsync(slotId);
                 break;
             case HoldResult.TooManyPending:
                 Slot = await bookings.FindOpenSlotAsync(slotId);

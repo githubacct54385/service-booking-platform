@@ -13,8 +13,12 @@ public class ManageModel(AppointmentService appointments, IOptions<BookingOption
     public List<Slot> Alternatives { get; private set; } = [];
     public bool CanChange { get; private set; }
     public string? Message { get; private set; }
-    public string Summary => Appointment is null ? "" : ShopTime.Describe(Appointment.Slot, options.Value);
-    public string When(Slot slot) => ShopTime.Format(slot.StartsAt, options.Value);
+    public BookingOptions Options => options.Value;
+    public DayPicker? Days { get; private set; }
+    public List<Slot> Times { get; private set; } = [];
+
+    [BindProperty(SupportsGet = true)]
+    public DateOnly? Day { get; set; }
 
     public Task OnGetAsync(string token) => LoadAsync(token);
 
@@ -60,6 +64,8 @@ public class ManageModel(AppointmentService appointments, IOptions<BookingOption
         if (CanChange)
         {
             Alternatives = await appointments.AlternativesAsync(appointment);
+            Days = DayPicker.For(Alternatives.Select(s => ShopTime.Day(s, options.Value)), Day);
+            Times = [.. Alternatives.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
         }
     }
 }

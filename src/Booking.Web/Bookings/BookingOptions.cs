@@ -10,6 +10,10 @@ public class BookingOptions
     [Required]
     public required Uri PublicUrl { get; set; }
 
+    /// <summary>Shown at the top of every page and as the installed app's name.</summary>
+    [Required, StringLength(30)]
+    public string ShopName { get; set; } = "Your Shop";
+
     [Required]
     public required string TimeZone { get; set; }
 

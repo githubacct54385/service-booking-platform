@@ -1,49 +1,74 @@
 @page "{token}"
 @model Booking.Web.Pages.Bookings.ManageModel
+@using Microsoft.Extensions.Options
+@inject IOptions<Booking.Web.Email.SmtpOptions> Smtp
 @{ ViewData["Title"] = "Your appointment"; }
 @if (Model.Appointment is null)
 {
-    <h1>This link no longer works</h1>
-    <p><a href="/">See open times</a></p>
+    <div class="notice">
+        <p class="mark" aria-hidden="true">!</p>
+        <h1>This link no longer works</h1>
+    </div>
+    <div class="actions"><a class="button primary" href="/">See open times</a></div>
 }
 else if (Model.Appointment.Status == AppointmentStatus.Cancelled)
 {
-    <h1>Appointment cancelled</h1>
-    <p><a href="/">Book another time</a></p>
+    <div class="notice">
+        <p class="mark" aria-hidden="true">✕</p>
+        <h1>Appointment cancelled</h1>
+        @if (!Smtp.Value.Enabled)
+        {
+            <p class="muted">An email would be sent to @Model.Appointment.CustomerEmail to say so.</p>
+        }
+        <partial name="_Summary" model="Model.Appointment.Slot" />
+    </div>
+    <div class="actions"><a class="button primary" href="/">Book another time</a></div>
 }
 else
 {
-    <h1>Your appointment</h1>
-    <p>@Model.Summary</p>
-    @if (Model.Message is not null)
-    {
-        <p role="status">@Model.Message</p>
-    }
-    @if (Model.CanChange)
-    {
-        <h2>Reschedule</h2>
-        @if (Model.Alternatives.Count == 0)
+    ViewData["Layout"] = Model.CanChange ? "split" : null;
+    <section class="stack">
+        <h1>Your appointment</h1>
+        @if (Model.Message is not null)
         {
-            <p>There are no other open times.</p>
+            <p role="status" class="card">@Model.Message</p>
+            @if (!Smtp.Value.Enabled)
+            {
+                <p class="muted">An email would be sent to @Model.Appointment.CustomerEmail.</p>
+            }
+        }
+        <partial name="_Summary" model="Model.Appointment.Slot" />
+        @if (Model.CanChange)
+        {
+            <button type="button" class="button" popovertarget="cancel">Cancel appointment</button>
         }
         else
         {
-            <form method="post" asp-page-handler="Move">
-                <label for="slotId">New time</label>
-                <select name="slotId" id="slotId">
-                    @foreach (var slot in Model.Alternatives)
-                    {
-                        <option value="@slot.Id">@Model.When(slot)</option>
-                    }
-                </select>
-                <button type="submit">Reschedule</button>
-            </form>
+            <p class="card muted">It's too late to change this online. Please contact the shop.</p>
         }
-        <h2>Cancel</h2>
-        <form method="post" asp-page-handler="Cancel"><button type="submit">Cancel appointment</button></form>
-    }
-    else
+    </section>
+    @if (Model.CanChange)
     {
-        <p>It's too late to change this online. Please contact the shop.</p>
+        <section class="stack">
+            <h2>Move to a new time</h2>
+            @if (Model.Alternatives.Count == 0)
+            {
+                <p class="muted">There are no other open times.</p>
+            }
+            else
+            {
+                <partial name="_Days" model="Model.Days" />
+                <form method="post" asp-page-handler="Move" class="pick">
+                    <partial name="_Times" model='(Model.Times, "slotId")' />
+                    <div class="actions"><button type="submit" class="button primary" data-label="Move to">Move appointment</button></div>
+                </form>
+            }
+        </section>
+        <div id="cancel" class="sheet" popover>
+            <h2>Cancel this appointment?</h2>
+            <p class="muted">Someone else will be able to book it.</p>
+            <form method="post" asp-page-handler="Cancel"><button type="submit" class="button primary">Yes, cancel it</button></form>
+            <button type="button" class="button" popovertarget="cancel" popovertargetaction="hide">Keep my appointment</button>
+        </div>
     }
 }

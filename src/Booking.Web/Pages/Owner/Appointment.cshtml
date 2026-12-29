@@ -1,19 +1,19 @@
 @page "{id:int}"
 @model Booking.Web.Pages.Owner.AppointmentModel
-@{ ViewData["Title"] = "Appointment"; var a = Model.Appointment!; }
-<partial name="_Nav" />
+@{ ViewData["Title"] = "Appointment"; ViewData["Tab"] = "appointments"; var a = Model.Appointment!; }
 <h1>@a.CustomerName</h1>
-<p>@a.CustomerEmail</p>
-<p>@ShopTime.Describe(a.Slot, Model.Options), @a.Status</p>
+<p class="muted">@a.CustomerEmail</p>
 @if (Model.Message is not null)
 {
-    <p role="status">@Model.Message</p>
+    <p role="status" class="card">@Model.Message</p>
 }
+<partial name="_Summary" model="a.Slot" />
+<p class="status">@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : a.Status.ToString())</p>
 @if (a.Status is AppointmentStatus.Confirmed or AppointmentStatus.Pending)
 {
     @if (Model.Alternatives.Count > 0)
     {
-        <form method="post" asp-page-handler="Move">
+        <form method="post" asp-page-handler="Move" class="stack">
             <label for="slotId">Move to</label>
             <select name="slotId" id="slotId">
                 @foreach (var slot in Model.Alternatives)
@@ -21,15 +21,18 @@
                     <option value="@slot.Id">@ShopTime.Format(slot.StartsAt, Model.Options)</option>
                 }
             </select>
-            <button type="submit">Move appointment</button>
+            <button type="submit" class="button primary">Move appointment</button>
         </form>
     }
-    <form method="post" asp-page-handler="Cancel"><button type="submit">Cancel appointment</button></form>
+    <form method="post" asp-page-handler="Cancel" class="stack"><button type="submit" class="button">Cancel appointment</button></form>
 }
-<h2>History</h2>
-<ul>
-    @foreach (var e in Model.History)
-    {
-        <li>@ShopTime.Format(e.At, Model.Options): @e.Actor, @e.Action</li>
-    }
-</ul>
+@if (Model.History.Count > 0)
+{
+    <h2>History</h2>
+    <ul class="history muted">
+        @foreach (var e in Model.History)
+        {
+            <li>@ShopTime.Format(e.At, Model.Options): @e.Actor, @e.Action</li>
+        }
+    </ul>
+}

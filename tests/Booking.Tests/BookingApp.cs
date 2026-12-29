@@ -54,7 +54,7 @@ public class FakeEmailSender : IEmailSender
     }
 }
 
-public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int? port = null)
+public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int? port = null, bool demo = false)
     : WebApplicationFactory<Program>
 {
     private readonly string _database = postgres.NewDatabase();
@@ -70,17 +70,28 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Serve the stylesheet and scripts as a published site would, so browser tests see the real thing.
+        builder.UseStaticWebAssets();
         builder.UseSetting("ConnectionStrings:Booking", _database);
         builder.UseSetting("Booking:PublicUrl", PublicUrl);
         builder.UseSetting("Booking:SeedSampleData", "true");
         builder.UseSetting("Booking:AttemptsPerTenMinutes", attemptsPerTenMinutes.ToString());
-        builder.UseSetting("Smtp:Host", "unused.invalid");
-        builder.UseSetting("Smtp:From", "shop@example.com");
+        // A demo is the site with no email service named, using its own stand-in sender.
+        if (!demo)
+        {
+            builder.UseSetting("Smtp:Host", "unused.invalid");
+            builder.UseSetting("Smtp:From", "shop@example.com");
+        }
+
         builder.UseSetting("Owner:Email", OwnerEmail);
         builder.UseSetting("Owner:Password", OwnerPassword);
         builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<IEmailSender>(Email);
+            if (!demo)
+            {
+                services.AddSingleton<IEmailSender>(Email);
+            }
+
             services.AddSingleton<TimeProvider>(Clock);
         });
     }
@@ -95,6 +106,17 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
         await using var scope = Services.CreateAsyncScope();
         return await query(scope.ServiceProvider.GetRequiredService<BookingDbContext>());
     }
+
+    /// <summary>The home page showing the day and service a slot belongs to, which is where it would be offered.</summary>
+    public async Task<string> HomeForAsync(int slotId)
+    {
+        var slot = await QueryAsync(db => db.Slots.SingleAsync(s => s.Id == slotId));
+        var day = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(slot.StartsAt, "America/Los_Angeles");
+        return await Browser().GetStringAsync($"/?service={slot.ServiceId}&day={day:yyyy-MM-dd}");
+    }
+
+    /// <summary>How the home page offers a time.</summary>
+    public static string Offer(int slotId) => $"name=\"slot\" value=\"{slotId}\"";
 
     public Task<int> FirstSlotIdAsync() =>
         QueryAsync(db => db.Slots.OrderBy(s => s.StartsAt).Select(s => s.Id).FirstAsync());

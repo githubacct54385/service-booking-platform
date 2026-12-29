@@ -1,21 +1,41 @@
 @page "{token}"
 @model Booking.Web.Pages.Bookings.ConfirmModel
+@using Microsoft.Extensions.Options
+@inject IOptions<Booking.Web.Email.SmtpOptions> Smtp
 @{ ViewData["Title"] = "Confirm"; }
 @if (Model.Confirmed)
 {
-    <h1>You're booked</h1>
-    <p>@Model.Summary</p>
-    <p><a asp-page="/Bookings/Manage" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a></p>
+    <div class="notice">
+        <p class="mark" aria-hidden="true">✓</p>
+        <h1>You're booked</h1>
+        <partial name="_Summary" model="Model.Slot" />
+        @if (Smtp.Value.Enabled)
+        {
+            <p class="muted">Use the link in your email to change or cancel, up to @Model.Options.NoticeHours hours before.</p>
+        }
+        else
+        {
+            <p class="muted">An email would be sent to you with a link to change or cancel, up to @Model.Options.NoticeHours hours before.</p>
+        }
+    </div>
+    <div class="actions">
+        <a class="button" asp-page="/Bookings/Manage" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a>
+        <button type="button" class="button primary" data-install hidden>Add @Model.Options.ShopName to your phone</button>
+    </div>
 }
 else if (Model.CanConfirm)
 {
-    <h1>Confirm your appointment</h1>
-    <p>@Model.Summary</p>
+    <h1>Confirm your time</h1>
+    <partial name="_Summary" model="Model.Slot" />
     @* A button, not the link itself, confirms: mail scanners open links automatically. *@
-    <form method="post"><button type="submit">Confirm</button></form>
+    <form method="post" class="actions"><button type="submit" class="button primary">Confirm appointment</button></form>
 }
 else
 {
-    <h1>This link no longer works</h1>
-    <p>The hold may have expired. <a href="/">Pick another time</a>.</p>
+    <div class="notice">
+        <p class="mark" aria-hidden="true">!</p>
+        <h1>This link no longer works</h1>
+        <p class="muted">The hold may have expired.</p>
+    </div>
+    <div class="actions"><a class="button primary" href="/">Pick another time</a></div>
 }

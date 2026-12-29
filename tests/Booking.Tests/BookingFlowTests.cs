@@ -47,7 +47,7 @@ public class BookingFlowTests(Postgres postgres)
         var page = await app.Browser().GetStringAsync($"Bookings/New/{slot}");
 
         Assert.Contains("no longer available", page);
-        Assert.DoesNotContain($"href=\"/Bookings/New/{slot}\"", await app.Browser().GetStringAsync("/"));
+        Assert.DoesNotContain(BookingApp.Offer(slot), await app.HomeForAsync(slot));
     }
 
     [Fact]

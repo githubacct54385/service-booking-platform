@@ -3,6 +3,7 @@ using Booking.Web.Bookings;
 using Booking.Web.Data;
 using Booking.Web.Email;
 using Booking.Web.Owner;
+using Booking.Web.Pwa;
 using Booking.Web.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -22,13 +23,20 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<BookingOptions>().BindConfiguration(BookingOptions.Section)
     .ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<SmtpOptions>().BindConfiguration(SmtpOptions.Section)
+    .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.From), "Set Smtp__From when Smtp__Host is set.")
     .ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddDbContext<BookingDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Booking")));
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ScheduleService>();
-builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<DemoOutbox>();
+builder.Services.AddScoped<SmtpEmailSender>();
+builder.Services.AddScoped<DemoEmailSender>();
+builder.Services.AddScoped<IEmailSender>(services =>
+    services.GetRequiredService<IOptions<SmtpOptions>>().Value.Enabled
+        ? services.GetRequiredService<SmtpEmailSender>()
+        : services.GetRequiredService<DemoEmailSender>());
 
 if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
 {
@@ -58,6 +66,11 @@ builder.Services.AddOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions
 
 var app = builder.Build();
 
+if (!app.Services.GetRequiredService<IOptions<SmtpOptions>>().Value.Enabled)
+{
+    app.Logger.LogWarning("No email service is set up (Smtp__Host). Running as a demo: nothing is emailed.");
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
@@ -71,6 +84,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapStaticAssets();
+app.MapWebManifest();
 app.MapRazorPages().WithStaticAssets();
 
 await using (var scope = app.Services.CreateAsyncScope())

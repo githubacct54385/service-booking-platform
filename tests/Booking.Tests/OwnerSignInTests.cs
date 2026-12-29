@@ -4,10 +4,12 @@ namespace Booking.Tests;
 
 public class OwnerSignInTests(Postgres postgres)
 {
+    private const string Dashboard = "id=\"appointments\"";
+
     private static async Task AssertSignedOut(HttpClient client)
     {
         var response = await client.GetAsync("Owner");
-        Assert.DoesNotContain("Upcoming appointments", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(Dashboard, await response.Content.ReadAsStringAsync());
     }
 
     [Theory]
@@ -48,7 +50,7 @@ public class OwnerSignInTests(Postgres postgres)
         await AssertSignedOut(client);
 
         var page = await client.SubmitAsync("Account/TwoFactor", ("Code", Totp.Code(owner.Key))).PageAsync();
-        Assert.Contains("Upcoming appointments", page);
+        Assert.Contains(Dashboard, page);
     }
 
     [Fact]
@@ -65,7 +67,7 @@ public class OwnerSignInTests(Postgres postgres)
             return await client.SubmitAsync("Account/TwoFactor", ("Code", owner.RecoveryCodes[0])).PageAsync();
         }
 
-        Assert.Contains("Upcoming appointments", await UseAsync());
+        Assert.Contains(Dashboard, await UseAsync());
         Assert.Contains("That code didn't work", await UseAsync());
     }
 
@@ -121,7 +123,7 @@ public class OwnerSignInTests(Postgres postgres)
 
         app.Clock.Advance(TimeSpan.FromHours(1));
 
-        Assert.Contains("Upcoming appointments", await owner.Client.GetStringAsync("Owner"));
+        Assert.Contains(Dashboard, await owner.Client.GetStringAsync("Owner"));
     }
 
     [Fact]
