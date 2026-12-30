@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Booking.Web.Data;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Booking.Tests;
@@ -40,6 +41,16 @@ public static class OwnerSupport
         var done = await (await client.SubmitAsync("Account/Setup", ("Code", Totp.Code(key)))).Content.ReadAsStringAsync();
         var codes = Regex.Matches(done, "<code class=\"recovery\">([^<]+)</code>").Select(m => m.Groups[1].Value).ToList();
         return new Owner(client, key, codes);
+    }
+
+    /// <summary>Signs in again without a cookie jar and returns the session cookie as a browser would send it.</summary>
+    public static async Task<string> SessionCookieAsync(this BookingApp app, Owner owner)
+    {
+        var jar = new CookieContainer();
+        var client = app.CreateDefaultClient(new Uri("https://localhost/"), new RedirectHandler(), new CookieContainerHandler(jar));
+        await client.SignInAsync(app.OwnerPassword);
+        await client.SubmitAsync("Account/TwoFactor", ("Code", owner.RecoveryCodes[0]));
+        return jar.GetCookieHeader(new Uri("https://localhost/"));
     }
 
     public static async Task<string> PageAsync(this Task<HttpResponseMessage> response) =>

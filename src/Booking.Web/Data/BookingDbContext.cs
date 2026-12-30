@@ -1,10 +1,11 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Booking.Web.Data;
 
-public class BookingDbContext(DbContextOptions<BookingDbContext> options) : IdentityUserContext<IdentityUser>(options)
+public class BookingDbContext(DbContextOptions<BookingDbContext> options) : IdentityUserContext<IdentityUser>(options), IDataProtectionKeyContext
 {
     public const string OneActiveAppointmentPerSlot = "IX_Appointments_SlotId_Active";
 
@@ -13,6 +14,9 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : Iden
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
     public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
+
+    /// <summary>Keys that protect sign-in cookies and forms, so they survive a restart on any host.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {

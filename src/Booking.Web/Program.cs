@@ -5,7 +5,6 @@ using Booking.Web.Email;
 using Booking.Web.Owner;
 using Booking.Web.Pwa;
 using Booking.Web.Security;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -38,10 +37,7 @@ builder.Services.AddScoped<IEmailSender>(services =>
         ? services.GetRequiredService<SmtpEmailSender>()
         : services.GetRequiredService<DemoEmailSender>());
 
-if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
-{
-    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyPath));
-}
+builder.Services.AddKeyStorage(builder.Configuration, builder.Environment.IsProduction());
 
 builder.Services.AddRateLimiter(o => o.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
 builder.Services.AddOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions>()
@@ -70,6 +66,9 @@ if (!app.Services.GetRequiredService<IOptions<SmtpOptions>>().Value.Enabled)
 {
     app.Logger.LogWarning("No email service is set up (Smtp__Host). Running as a demo: nothing is emailed.");
 }
+
+// First, so everything after it sees the real visitor.
+app.UseProxyHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
