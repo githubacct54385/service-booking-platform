@@ -1,0 +1,13 @@
+@using Booking.Web.Pages
+@model StaffPicker
+<nav class="chips" aria-label="Barber">
+    @foreach (var (id, name) in Model.Staff.Select(s => (s.Id, s.Name)).Prepend((0, Model.All)))
+    {
+        var route = new Dictionary<string, string?>(Context.Request.Query.ToDictionary(q => q.Key, q => (string?)q.Value))
+        {
+            ["barber"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        route.Remove("handler");
+        <a href="@(QueryString.Create(route).Value)" aria-current="@(id == Model.Selected ? "true" : null)">@name</a>
+    }
+</nav>

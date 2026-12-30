@@ -9,11 +9,14 @@ namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class ScheduleModel(
-    ScheduleService schedule, AppointmentService appointments, IOptions<BookingOptions> options) : PageModel
+    ScheduleService schedule, AppointmentService appointments, StaffService staff,
+    IOptions<BookingOptions> options) : PageModel
 {
     public BookingOptions Options => options.Value;
     public List<Service> Services { get; private set; } = [];
     public List<Slot> Slots { get; private set; } = [];
+    public IReadOnlyList<Staff> Barbers { get; private set; } = [];
+    public bool ShowNames { get; private set; }
     public string? Message { get; private set; }
 
     /// <summary>Which screen to show: times, add or services.</summary>
@@ -67,9 +70,9 @@ public class ScheduleModel(
         await LoadAsync("services");
     }
 
-    public async Task OnPostAddSlotAsync(int serviceId, DateTime startsAt)
+    public async Task OnPostAddSlotAsync(int serviceId, int staffId, DateTime startsAt)
     {
-        var added = ModelState.IsValid ? await schedule.AddSlotAsync(serviceId, startsAt) : ScheduleResult.Invalid;
+        var added = ModelState.IsValid ? await schedule.AddSlotAsync(serviceId, staffId, startsAt) : ScheduleResult.Invalid;
         Message = Explain(added, "Time added.");
         if (added == ScheduleResult.Done)
         {
@@ -89,7 +92,7 @@ public class ScheduleModel(
     {
         ScheduleResult.Done => done,
         ScheduleResult.InThePast => "That time is in the past.",
-        ScheduleResult.Overlaps => "That overlaps another time.",
+        ScheduleResult.Overlaps => "That overlaps another of their times.",
         ScheduleResult.Booked => "Someone has booked that time. Move or cancel the appointment first.",
         _ => "That isn't a valid time.",
     };
@@ -97,6 +100,8 @@ public class ScheduleModel(
     private async Task LoadAsync(string view)
     {
         View = view;
+        Barbers = await staff.CurrentAsync();
+        ShowNames = await staff.ShowNamesAsync();
         Services = await schedule.ServicesAsync();
         var upcoming = await schedule.UpcomingSlotsAsync();
         Days = DayPicker.For(upcoming.Select(s => ShopTime.Day(s, options.Value)), Day);

@@ -20,6 +20,6 @@ public static class ShopTime
     public static string Format(DateTimeOffset at, BookingOptions options) =>
         Of(at, options).ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture);
 
-    public static string Describe(Slot slot, BookingOptions options) =>
-        $"{slot.Service.Name}, {Format(slot.StartsAt, options)}";
+    public static string Describe(Slot slot, BookingOptions options, bool withStaff) =>
+        $"{slot.Service.Name}{(withStaff ? $" with {slot.Staff.Name}" : "")}, {Format(slot.StartsAt, options)}";
 }

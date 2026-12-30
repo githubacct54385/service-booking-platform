@@ -8,7 +8,8 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Bookings;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ManageModel(AppointmentService appointments, PaymentService payments, IOptions<BookingOptions> options) : PageModel
+public class ManageModel(AppointmentService appointments, PaymentService payments,
+    BookingService bookings, StaffService staff, IOptions<BookingOptions> options) : PageModel
 {
     public Appointment? Appointment { get; private set; }
     public List<Slot> Alternatives { get; private set; } = [];
@@ -18,6 +19,11 @@ public class ManageModel(AppointmentService appointments, PaymentService payment
     public PayCard? Pay { get; private set; }
     public DayPicker? Days { get; private set; }
     public List<Slot> Times { get; private set; } = [];
+    public StaffPicker? Barbers { get; private set; }
+
+    /// <summary>Who to move to. Unset means the same person, and 0 means anyone.</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? Barber { get; set; }
 
     [BindProperty(SupportsGet = true)]
     public DateOnly? Day { get; set; }
@@ -67,8 +73,17 @@ public class ManageModel(AppointmentService appointments, PaymentService payment
         if (CanChange)
         {
             Alternatives = await appointments.AlternativesAsync(appointment);
-            Days = DayPicker.For(Alternatives.Select(s => ShopTime.Day(s, options.Value)), Day);
-            Times = [.. Alternatives.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
+            var offered = Alternatives;
+            if (await staff.HasTeamAsync())
+            {
+                Barbers = StaffPicker.For(await staff.CurrentAsync(), Barber ?? appointment.Slot.StaffId, "Anyone");
+                offered = Barbers.Selected == 0
+                    ? await bookings.OnePerTimeAsync(offered)
+                    : [.. offered.Where(s => s.StaffId == Barbers.Selected)];
+            }
+
+            Days = DayPicker.For(offered.Select(s => ShopTime.Day(s, options.Value)), Day);
+            Times = [.. offered.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
         }
     }
 }

@@ -18,6 +18,7 @@ public class BookingService(
     BookingDbContext db,
     IEmailSender email,
     IOptions<BookingOptions> options,
+    StaffService staff,
     TimeProvider clock,
     ILogger<BookingService> logger)
 {
@@ -28,16 +29,36 @@ public class BookingService(
         var now = clock.GetUtcNow();
         return db.Slots
             .Include(s => s.Service)
-            .Where(s => s.StartsAt > now && s.RemovedAt == null && !s.Service.Retired && !s.Appointments.Any(a =>
+            .Include(s => s.Staff)
+            .Where(s => s.StartsAt > now && s.RemovedAt == null && !s.Service.Retired && !s.Staff.Removed && !s.Appointments.Any(a =>
                 a.Status == AppointmentStatus.Confirmed ||
                 (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)))
             .OrderBy(s => s.StartsAt)
             .ToListAsync();
     }
 
+    /// <summary>
+    /// For a customer happy with anyone: one slot for each start time, going to whoever has the
+    /// fewest appointments that day.
+    /// </summary>
+    public async Task<List<Slot>> OnePerTimeAsync(IEnumerable<Slot> open)
+    {
+        var now = clock.GetUtcNow();
+        var taken = await db.Appointments
+            .Where(a => a.Slot.StartsAt > now && (a.Status == AppointmentStatus.Confirmed ||
+                (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)))
+            .Select(a => new { a.Slot.StaffId, a.Slot.StartsAt })
+            .ToListAsync();
+        var load = taken.CountBy(a => (a.StaffId, ShopTime.Of(a.StartsAt, _options).Date)).ToDictionary();
+        return [.. open.GroupBy(s => s.StartsAt)
+            .Select(g => g.OrderBy(s => load.GetValueOrDefault((s.StaffId, ShopTime.Of(s, _options).Date)))
+                .ThenBy(s => s.StaffId).First())
+            .OrderBy(s => s.StartsAt)];
+    }
+
     /// <summary>A slot whether or not it is still open, to describe what someone has just held.</summary>
     public Task<Slot?> FindSlotAsync(int slotId) =>
-        db.Slots.Include(s => s.Service).SingleOrDefaultAsync(s => s.Id == slotId);
+        db.Slots.Include(s => s.Service).Include(s => s.Staff).SingleOrDefaultAsync(s => s.Id == slotId);
 
     public async Task<Slot?> FindOpenSlotAsync(int slotId) =>
         (await OpenSlotsAsync()).SingleOrDefault(s => s.Id == slotId);
@@ -146,6 +167,7 @@ public class BookingService(
         var hash = LinkToken.Hash(token);
         return await db.Appointments
             .Include(a => a.Slot).ThenInclude(s => s.Service)
+            .Include(a => a.Slot).ThenInclude(s => s.Staff)
             .SingleOrDefaultAsync(a => a.TokenHash == hash);
     }
 
@@ -179,7 +201,7 @@ public class BookingService(
         await db.SaveChangesAsync();
 
         await email.TrySendAsync(logger, appointment.CustomerEmail, "You're booked",
-            $"{ShopTime.Describe(appointment.Slot, _options)}\n\n" +
+            $"{ShopTime.Describe(appointment.Slot, _options, await staff.HasTeamAsync())}\n\n" +
             $"Cancel or reschedule here:\n\n{new Uri(_options.PublicUrl, $"Bookings/Manage/{token}")}");
         return true;
     }

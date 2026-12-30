@@ -11,6 +11,12 @@ second link until 24 hours before. No account or password is needed.
 **The owner** signs in with a password and an authenticator code, manages services and times, and can
 move or cancel appointments. The customer is emailed, and every change is recorded with who made it.
 
+**Staff.** The owner adds the people who take appointments, each with their own times. With two or more,
+customers pick who they want or choose Anyone. Staff don't sign in; only the owner does.
+
+**Past appointments and no-shows.** The owner sees what has already happened and marks who came. Repeat
+no-shows are pointed out to the owner. Nobody is blocked from booking.
+
 **Installable.** It works on phones, tablets and computers, and can be added to a home screen as an app.
 Offline it shows a notice. No page with anyone's details is stored on the device.
 
@@ -105,6 +111,5 @@ Known limits, to fix before any real use:
 - On Fly, other apps in the same organization can reach the app directly and could fake that header.
 - Link tokens appear in URLs that a proxy may log.
 - Anyone who knows the owner's email can lock the account for 15 minutes by guessing.
-- Past appointments are not listed, so mark payments before the appointment time.
 - The authenticator key is stored unencrypted in the database.
 - Old customer records are not yet deleted, and there is no privacy notice.

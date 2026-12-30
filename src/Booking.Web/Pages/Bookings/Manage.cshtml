@@ -67,9 +67,13 @@ else
     {
         <section class="stack">
             <h2>Move to a new time</h2>
-            @if (Model.Alternatives.Count == 0)
+            @if (Model.Barbers is not null)
             {
-                <p class="muted">There are no other open times.</p>
+                <partial name="_Staff" model="Model.Barbers" />
+            }
+            @if (Model.Times.Count == 0)
+            {
+                <p class="muted">There are no other open times@(Model.Barbers is { Selected: > 0 } ? " with this barber" : "").</p>
             }
             else
             {

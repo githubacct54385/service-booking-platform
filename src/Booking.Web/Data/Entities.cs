@@ -11,9 +11,22 @@ public class Service
     public decimal? Price { get; set; }
 }
 
+/// <summary>Someone who takes appointments. They don't sign in: the owner manages their times.</summary>
+public class Staff
+{
+    public const int MaxNameLength = 40;
+
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Removed people are kept so past appointments still say who did them.</summary>
+    public bool Removed { get; set; }
+}
+
 public class Slot
 {
     public int Id { get; set; }
+    public int StaffId { get; set; }
+    public Staff Staff { get; set; } = null!;
     public int ServiceId { get; set; }
     public Service Service { get; set; } = null!;
     public DateTimeOffset StartsAt { get; set; }
@@ -55,6 +68,9 @@ public class Appointment
     public DateTimeOffset? PaidAt { get; set; }
     public decimal? PaidAmount { get; set; }
     public DateTimeOffset? RefundedAt { get; set; }
+
+    /// <summary>Set by the owner once the time has started. Null means not marked.</summary>
+    public bool? Attended { get; set; }
 }
 
 /// <summary>Settings the owner changes in the app. There is one row.</summary>

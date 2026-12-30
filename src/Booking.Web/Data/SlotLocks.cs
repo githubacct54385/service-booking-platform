@@ -10,7 +10,7 @@ public static class SlotLocks
     /// </summary>
     public static async Task<bool> LockOpenSlotAsync(this BookingDbContext db, int slotId, DateTimeOffset now) =>
         (await db.Slots
-            .FromSql($"""SELECT * FROM "Slots" WHERE "Id" = {slotId} AND "StartsAt" > {now} AND "RemovedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "Services" s WHERE s."Id" = "Slots"."ServiceId" AND s."Retired") FOR SHARE""")
+            .FromSql($"""SELECT * FROM "Slots" WHERE "Id" = {slotId} AND "StartsAt" > {now} AND "RemovedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "Services" s WHERE s."Id" = "Slots"."ServiceId" AND s."Retired") AND NOT EXISTS (SELECT 1 FROM "Staff" t WHERE t."Id" = "Slots"."StaffId" AND t."Removed") FOR SHARE""")
             .AsNoTracking()
             .ToListAsync()).Count == 1;
 }

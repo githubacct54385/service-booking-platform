@@ -25,7 +25,7 @@ public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> optio
     public Task<List<Slot>> UpcomingSlotsAsync()
     {
         var now = clock.GetUtcNow();
-        return db.Slots.Include(s => s.Service)
+        return db.Slots.Include(s => s.Service).Include(s => s.Staff)
             .Where(s => s.StartsAt > now && s.RemovedAt == null)
             .OrderBy(s => s.StartsAt)
             .ToListAsync();
@@ -44,13 +44,14 @@ public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> optio
     public Task RetireServiceAsync(int id) =>
         db.Services.Where(s => s.Id == id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Retired, true));
 
-    public async Task<ScheduleResult> AddSlotAsync(int serviceId, DateTime shopTime)
+    public async Task<ScheduleResult> AddSlotAsync(int serviceId, int staffId, DateTime shopTime)
     {
         var service = await db.Services.SingleOrDefaultAsync(s => s.Id == serviceId && !s.Retired);
         var zone = ShopTime.Zone(options.Value);
         var local = DateTime.SpecifyKind(shopTime, DateTimeKind.Unspecified);
         // Times skipped or repeated by a clock change don't name one moment.
-        if (service is null || zone.IsInvalidTime(local) || zone.IsAmbiguousTime(local))
+        if (service is null || !await db.Staff.AnyAsync(s => s.Id == staffId && !s.Removed) ||
+            zone.IsInvalidTime(local) || zone.IsAmbiguousTime(local))
         {
             return ScheduleResult.Invalid;
         }
@@ -61,7 +62,7 @@ public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> optio
             return ScheduleResult.InThePast;
         }
 
-        db.Slots.Add(new Slot { ServiceId = serviceId, StartsAt = start, EndsAt = start.AddMinutes(service.DurationMinutes) });
+        db.Slots.Add(new Slot { ServiceId = serviceId, StaffId = staffId, StartsAt = start, EndsAt = start.AddMinutes(service.DurationMinutes) });
         try
         {
             await db.SaveChangesAsync();

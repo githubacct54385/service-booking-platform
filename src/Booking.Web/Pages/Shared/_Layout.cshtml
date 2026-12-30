@@ -33,9 +33,10 @@
     @if (tab is not null)
     {
         <nav class="tabs" aria-label="Owner">
-            <a asp-page="/Owner/Index" aria-current="@(tab == "appointments" ? "page" : null)">Appointments</a>
+            <a asp-page="/Owner/Index" aria-current="@(tab == "appointments" ? "page" : null)">Bookings</a>
             <a asp-page="/Owner/Schedule" asp-route-view="times" aria-current="@(tab == "times" ? "page" : null)">Times</a>
             <a asp-page="/Owner/Schedule" asp-route-view="services" aria-current="@(tab == "services" ? "page" : null)">Services</a>
+            <a asp-page="/Owner/Staff" aria-current="@(tab == "staff" ? "page" : null)">Staff</a>
             <a asp-page="/Owner/Payments" aria-current="@(tab == "payments" ? "page" : null)">Payments</a>
         </nav>
     }

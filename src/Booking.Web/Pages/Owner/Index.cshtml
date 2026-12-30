@@ -4,6 +4,11 @@
 @model Booking.Web.Pages.Owner.IndexModel
 @{ ViewData["Title"] = "Appointments"; ViewData["Tab"] = "appointments"; }
 <h1 id="appointments">Appointments</h1>
+<partial name="_Segments" model="false" />
+@if (Model.Barbers is not null)
+{
+    <partial name="_Staff" model="Model.Barbers" />
+}
 @if (Model.RefundsDue.Count > 0)
 {
     <h2>Refunds due</h2>
@@ -35,7 +40,14 @@ else
                 {
                     <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
                         <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
-                        <span><b>@a.CustomerName</b><small>@row.Slot.Service.Name · @a.CustomerEmail</small></span>
+                        <span>
+                            <b>@a.CustomerName</b>
+                            <small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "") · @a.CustomerEmail</small>
+                            @if (Model.NoShows[a.CustomerEmail].Count() is > 0 and var missed)
+                            {
+                                <small class="bad">@missed @(missed == 1 ? "no-show" : "no-shows") before</small>
+                            }
+                        </span>
                         @if (a.PaidAt is not null)
                         {
                             <em class="paid">Paid</em>
@@ -50,7 +62,7 @@ else
                 {
                     <div class="row">
                         <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
-                        <span><b>Open</b><small>@row.Slot.Service.Name</small></span>
+                        <span><b>Open</b><small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "")</small></span>
                         <small>Free</small>
                     </div>
                 }

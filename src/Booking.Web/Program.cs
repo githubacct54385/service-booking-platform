@@ -31,6 +31,7 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<DemoOutbox>();
 builder.Services.AddScoped<SmtpEmailSender>();
 builder.Services.AddScoped<DemoEmailSender>();
