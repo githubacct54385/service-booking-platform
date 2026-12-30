@@ -1,5 +1,6 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -25,16 +26,35 @@ public class ScheduleModel(
 
     public Task OnGetAsync(string? view) => LoadAsync(view is "add" or "services" ? view : "times");
 
-    public async Task OnPostAddServiceAsync(string? name, int minutes)
+    public async Task OnPostAddServiceAsync(string? name, int minutes, string? price)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100 || minutes is < 5 or > 480)
         {
             Message = "Give the service a name and a length from 5 to 480 minutes.";
         }
+        else if (!Money.TryParsePrice(price, out var amount))
+        {
+            Message = Money.PriceRule;
+        }
         else
         {
-            await schedule.AddServiceAsync(name, minutes);
+            await schedule.AddServiceAsync(name, minutes, amount);
             Message = "Service added.";
+        }
+
+        await LoadAsync("services");
+    }
+
+    public async Task OnPostPriceAsync(int id, string? price)
+    {
+        if (Money.TryParsePrice(price, out var amount))
+        {
+            await schedule.SetPriceAsync(id, amount);
+            Message = "Price saved. Existing bookings keep their old price.";
+        }
+        else
+        {
+            Message = Money.PriceRule;
         }
 
         await LoadAsync("services");

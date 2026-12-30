@@ -3,6 +3,7 @@ using Booking.Web.Bookings;
 using Booking.Web.Data;
 using Booking.Web.Email;
 using Booking.Web.Owner;
+using Booking.Web.Payments;
 using Booking.Web.Pwa;
 using Booking.Web.Security;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,7 @@ builder.Services.AddDbContext<BookingDbContext>(o =>
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<DemoOutbox>();
 builder.Services.AddScoped<SmtpEmailSender>();
 builder.Services.AddScoped<DemoEmailSender>();

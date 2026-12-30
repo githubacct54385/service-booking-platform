@@ -80,13 +80,18 @@ input:not([type=radio]):not([type=hidden]), select { width: 100%; min-height: 48
 .row > strong { flex: 0 0 72px; font-size: 14px; }
 .row > span { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .row em { flex: 0 1 auto; padding: 4px 10px; background: var(--soft); border-radius: 99px; font-size: 12px; font-style: normal; text-align: center; }
+.row em.paid { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pay { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.line strong { font: 600 24px Oswald, "Arial Narrow", sans-serif; }
+.due { border-color: var(--accent); }
 .status { color: var(--accent); font-size: 14px; }
 .history { list-style: none; padding: 0; }
 .codes { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 code { font-size: 15px; overflow-wrap: anywhere; }
 
 /* Owner: tabs along the bottom of a phone, down the side of anything wider. */
-.tabs { position: fixed; z-index: 1; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
+.tabs { position: fixed; z-index: 1; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
 .tabs a { display: flex; align-items: center; justify-content: center; min-height: 60px; color: var(--mute); font-size: 13px; font-weight: 600; text-decoration: none; }
 .tabs a[aria-current] { color: var(--accent); }
 .owner main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }

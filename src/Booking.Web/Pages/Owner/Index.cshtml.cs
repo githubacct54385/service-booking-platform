@@ -1,5 +1,6 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -8,16 +9,19 @@ namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class IndexModel(
-    AppointmentService service, ScheduleService schedule, IOptions<BookingOptions> options) : PageModel
+    AppointmentService service, ScheduleService schedule, PaymentService payments,
+    IOptions<BookingOptions> options) : PageModel
 {
     public record Row(Slot Slot, Appointment? Appointment);
 
     public BookingOptions Options => options.Value;
     public DayPicker Days { get; private set; } = new([], null);
     public List<Row> Rows { get; private set; } = [];
+    public List<Appointment> RefundsDue { get; private set; } = [];
 
     public async Task OnGetAsync(DateOnly? day)
     {
+        RefundsDue = await payments.RefundsDueAsync();
         var appointments = await service.UpcomingAsync();
         var bySlot = appointments.ToDictionary(a => a.SlotId);
         var rows = (await schedule.UpcomingSlotsAsync())

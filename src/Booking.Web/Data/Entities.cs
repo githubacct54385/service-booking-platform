@@ -7,6 +7,8 @@ public class Service
     public int DurationMinutes { get; set; }
     /// <summary>Retired services keep their history but can no longer be booked.</summary>
     public bool Retired { get; set; }
+    /// <summary>In dollars. Null means the shop has not set one.</summary>
+    public decimal? Price { get; set; }
 }
 
 public class Slot
@@ -44,6 +46,22 @@ public class Appointment
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset HoldExpiresAt { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
+
+    /// <summary>The price when it was booked, so a later price change doesn't move the goalposts.</summary>
+    public decimal? Price { get; set; }
+    /// <summary>The note the customer puts on their payment, so the owner can match it.</summary>
+    public string PaymentCode { get; set; } = Payments.Money.NewCode();
+    /// <summary>Set only by the owner, who checks for the money themselves.</summary>
+    public DateTimeOffset? PaidAt { get; set; }
+    public decimal? PaidAmount { get; set; }
+    public DateTimeOffset? RefundedAt { get; set; }
+}
+
+/// <summary>Settings the owner changes in the app. There is one row.</summary>
+public class ShopSettings
+{
+    public int Id { get; set; }
+    public string? VenmoUsername { get; set; }
 }
 
 public enum Actor

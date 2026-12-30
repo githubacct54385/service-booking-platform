@@ -1,5 +1,6 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -7,13 +8,14 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Bookings;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ManageModel(AppointmentService appointments, IOptions<BookingOptions> options) : PageModel
+public class ManageModel(AppointmentService appointments, PaymentService payments, IOptions<BookingOptions> options) : PageModel
 {
     public Appointment? Appointment { get; private set; }
     public List<Slot> Alternatives { get; private set; } = [];
     public bool CanChange { get; private set; }
     public string? Message { get; private set; }
     public BookingOptions Options => options.Value;
+    public PayCard? Pay { get; private set; }
     public DayPicker? Days { get; private set; }
     public List<Slot> Times { get; private set; } = [];
 
@@ -60,6 +62,7 @@ public class ManageModel(AppointmentService appointments, IOptions<BookingOption
         }
 
         Appointment = appointment;
+        Pay = await payments.CardAsync(appointment);
         CanChange = appointments.CustomerCanChange(appointment);
         if (CanChange)
         {

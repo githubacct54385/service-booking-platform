@@ -12,8 +12,8 @@ public static class SampleData
         {
             services =
             [
-                new Service { Name = "Haircut", DurationMinutes = 30 },
-                new Service { Name = "Beard trim", DurationMinutes = 30 },
+                new Service { Name = "Haircut", DurationMinutes = 30, Price = 30 },
+                new Service { Name = "Beard trim", DurationMinutes = 30, Price = 15 },
             ];
             db.Services.AddRange(services);
         }

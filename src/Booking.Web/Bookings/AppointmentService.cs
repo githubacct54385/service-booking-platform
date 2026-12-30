@@ -90,7 +90,11 @@ public class AppointmentService(
         await transaction.CommitAsync();
 
         var sent = await email.TrySendAsync(logger, appointment.CustomerEmail, "Your appointment is cancelled",
-            $"Cancelled: {ShopTime.Describe(appointment.Slot, _options)}\n\nBook another time at {_options.PublicUrl}");
+            $"Cancelled: {ShopTime.Describe(appointment.Slot, _options)}\n\n" +
+            (appointment.PaidAt is not null && appointment.RefundedAt is null
+                ? "You had paid, so the shop will send your refund in Venmo.\n\n"
+                : "") +
+            $"Book another time at {_options.PublicUrl}");
         return sent ? ChangeResult.Done : ChangeResult.DoneNotNotified;
     }
 

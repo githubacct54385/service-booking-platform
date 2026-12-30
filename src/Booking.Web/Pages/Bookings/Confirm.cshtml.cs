@@ -1,5 +1,6 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
+using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -7,12 +8,13 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Bookings;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ConfirmModel(BookingService bookings, IOptions<BookingOptions> options) : PageModel
+public class ConfirmModel(BookingService bookings, PaymentService payments, IOptions<BookingOptions> options) : PageModel
 {
     public bool Confirmed { get; private set; }
     public bool CanConfirm { get; private set; }
     public Slot? Slot { get; private set; }
     public BookingOptions Options => options.Value;
+    public PayCard? Pay { get; private set; }
 
     public Task OnGetAsync(string token) => LoadAsync(token);
 
@@ -33,5 +35,6 @@ public class ConfirmModel(BookingService bookings, IOptions<BookingOptions> opti
         Confirmed = appointment.Status == AppointmentStatus.Confirmed;
         CanConfirm = bookings.CanConfirm(appointment);
         Slot = appointment.Slot;
+        Pay = await payments.CardAsync(appointment);
     }
 }

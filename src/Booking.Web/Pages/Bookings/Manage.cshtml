@@ -21,6 +21,10 @@ else if (Model.Appointment.Status == AppointmentStatus.Cancelled)
             <p class="muted">An email would be sent to @Model.Appointment.CustomerEmail to say so.</p>
         }
         <partial name="_Summary" model="Model.Appointment.Slot" />
+        @if (Model.Appointment.PaidAt is not null)
+        {
+            <p class="card">@(Model.Appointment.RefundedAt is null ? "You had paid. The shop will send your refund in Venmo." : "The shop marked your refund as sent.")</p>
+        }
     </div>
     <div class="actions"><a class="button primary" href="/">Book another time</a></div>
 }
@@ -38,9 +42,21 @@ else
             }
         }
         <partial name="_Summary" model="Model.Appointment.Slot" />
+        @if (Model.Pay is not null)
+        {
+            <partial name="_Pay" model="Model.Pay" />
+            @if (!Model.Pay.Paid)
+            {
+                <p class="muted">Already paid? This page updates once the shop marks it.</p>
+            }
+        }
         @if (Model.CanChange)
         {
             <button type="button" class="button" popovertarget="cancel">Cancel appointment</button>
+            @if (Model.Appointment.PaidAt is not null)
+            {
+                <p class="muted">If you cancel, the shop sends your refund in Venmo.</p>
+            }
         }
         else
         {

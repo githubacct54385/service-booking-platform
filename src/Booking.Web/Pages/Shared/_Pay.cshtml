@@ -1,0 +1,16 @@
+@using Booking.Web.Payments
+@model PayCard
+<div class="card pay">
+    @if (Model.Paid)
+    {
+        <div class="line"><span>✓ Paid</span><strong>@Money.Format(Model.Amount)</strong></div>
+        <p class="muted">The shop marked your payment as received.</p>
+    }
+    else
+    {
+        <div class="line"><span>Price</span><strong>@Money.Format(Model.Amount)</strong></div>
+        <a class="button primary" href="@Model.Link" target="_blank" rel="noopener noreferrer">Pay @Money.Format(Model.Amount) with Venmo</a>
+        <p class="muted">Optional. You can also pay at the shop.</p>
+        <p class="muted">Venmo not opening? Send @Money.Format(Model.Amount) to <b>@("@" + Model.Username)</b> with the note <b>@Model.Code</b>.</p>
+    }
+</div>
