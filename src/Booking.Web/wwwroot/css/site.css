@@ -90,9 +90,24 @@ input:not([type=radio]):not([type=hidden]), select { width: 100%; min-height: 48
 .codes { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 code { font-size: 15px; overflow-wrap: anywhere; }
 
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; font-size: 14px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.chips a[aria-current] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+.segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.segments a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 5px; color: var(--mute); font-size: 14px; font-weight: 600; text-decoration: none; }
+.segments a[aria-current] { background: var(--accent); color: var(--on-accent); }
+.row small.bad { color: var(--bad); }
+.badge { padding: 4px 10px; background: var(--soft); border-radius: 99px; font-size: 12px; font-style: normal; }
+.row em.bad, .badge.bad { background: none; border: 1px solid var(--bad); color: var(--bad); font-weight: 600; }
+.row em.off { background: none; border: 1px solid var(--line); color: var(--mute); }
+.row em.mark-me { background: none; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; }
+.button.danger { border-color: var(--bad); color: var(--bad); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quick { display: none; }
+
 /* Owner: tabs along the bottom of a phone, down the side of anything wider. */
-.tabs { position: fixed; z-index: 1; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
-.tabs a { display: flex; align-items: center; justify-content: center; min-height: 60px; color: var(--mute); font-size: 13px; font-weight: 600; text-decoration: none; }
+.tabs { position: fixed; z-index: 1; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
+.tabs a { display: flex; align-items: center; justify-content: center; min-height: 60px; color: var(--mute); font-size: 12px; font-weight: 600; text-decoration: none; }
 .tabs a[aria-current] { color: var(--accent); }
 .owner main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .owner .actions { bottom: calc(60px + env(safe-area-inset-bottom)); }
@@ -101,6 +116,11 @@ code { font-size: 15px; overflow-wrap: anywhere; }
     .times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main { padding-top: 28px; }
     .actions { position: static; margin-top: 8px; }
+    /* With room to spare, mark attendance straight from the list. */
+    .rows li.unmarked { display: flex; align-items: center; gap: 8px; }
+    .unmarked > .row { flex: 1; min-width: 0; }
+    .unmarked .mark-me { display: none; }
+    .quick { display: flex; gap: 8px; }
     .sheet { inset: 0; margin: auto; height: fit-content; max-width: 420px; border-radius: 12px; }
 
     .owner { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; }

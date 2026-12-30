@@ -21,6 +21,7 @@ public class AppointmentService(
     BookingDbContext db,
     IEmailSender email,
     IOptions<BookingOptions> options,
+    StaffService staff,
     TimeProvider clock,
     ILogger<AppointmentService> logger)
 {
@@ -35,7 +36,9 @@ public class AppointmentService(
     }
 
     private IQueryable<Appointment> Query() =>
-        db.Appointments.AsNoTracking().Include(a => a.Slot).ThenInclude(s => s.Service);
+        db.Appointments.AsNoTracking()
+            .Include(a => a.Slot).ThenInclude(s => s.Service)
+            .Include(a => a.Slot).ThenInclude(s => s.Staff);
 
     public Task<List<Appointment>> UpcomingAsync()
     {
@@ -46,6 +49,63 @@ public class AppointmentService(
             .OrderBy(a => a.Slot.StartsAt)
             .ToListAsync();
     }
+
+    /// <summary>Appointments whose time has started, newest first. Holds that were never confirmed are left out.</summary>
+    public IQueryable<Appointment> Past()
+    {
+        var now = clock.GetUtcNow();
+        return Query().Where(a => a.Slot.StartsAt <= now &&
+            (a.Status == AppointmentStatus.Confirmed || a.Status == AppointmentStatus.Cancelled));
+    }
+
+    public static IQueryable<Appointment> Unmarked(IQueryable<Appointment> past) =>
+        past.Where(a => a.Status == AppointmentStatus.Confirmed && a.Attended == null);
+
+    public static IQueryable<Appointment> NoShows(IQueryable<Appointment> past) =>
+        past.Where(a => a.Status == AppointmentStatus.Confirmed && a.Attended == false);
+
+    public bool CanMarkAttendance(Appointment a) =>
+        a.Status == AppointmentStatus.Confirmed && a.Slot.StartsAt <= clock.GetUtcNow();
+
+    /// <summary>Records whether the customer came. Null clears the mark.</summary>
+    public async Task MarkAttendanceAsync(int id, bool? attended)
+    {
+        var now = clock.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Conditional, so pressing twice records it once.
+        var updated = await db.Appointments
+            .Where(a => a.Id == id && a.Status == AppointmentStatus.Confirmed && a.Slot.StartsAt <= now && a.Attended != attended)
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.Attended, attended));
+        if (updated != 1)
+        {
+            return;
+        }
+
+        await RecordAsync(id, Actor.Owner, attended switch
+        {
+            true => "Marked came",
+            false => "Marked no-show",
+            null => "Cleared attendance",
+        });
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Start times of the missed appointments for each of these email addresses.</summary>
+    public async Task<ILookup<string, DateTimeOffset>> NoShowTimesAsync(IEnumerable<string> emails)
+    {
+        var wanted = emails.Distinct().ToList();
+        var missed = await db.Appointments
+            .Where(a => wanted.Contains(a.CustomerEmail) && a.Status == AppointmentStatus.Confirmed && a.Attended == false)
+            .OrderBy(a => a.Slot.StartsAt)
+            .Select(a => new { a.CustomerEmail, a.Slot.StartsAt })
+            .ToListAsync();
+        return missed.ToLookup(a => a.CustomerEmail, a => a.StartsAt);
+    }
+
+    /// <summary>Earlier times this customer kept, or that passed without being marked.</summary>
+    public Task<int> VisitsAsync(string email, DateTimeOffset before) =>
+        Past().CountAsync(a => a.CustomerEmail == email && a.Slot.StartsAt < before &&
+            a.Status == AppointmentStatus.Confirmed && a.Attended != false);
 
     public Task<List<AppointmentEvent>> HistoryAsync(int appointmentId) =>
         db.AppointmentEvents.Where(e => e.AppointmentId == appointmentId).OrderBy(e => e.Id).ToListAsync();
@@ -90,7 +150,7 @@ public class AppointmentService(
         await transaction.CommitAsync();
 
         var sent = await email.TrySendAsync(logger, appointment.CustomerEmail, "Your appointment is cancelled",
-            $"Cancelled: {ShopTime.Describe(appointment.Slot, _options)}\n\n" +
+            $"Cancelled: {ShopTime.Describe(appointment.Slot, _options, await staff.HasTeamAsync())}\n\n" +
             (appointment.PaidAt is not null && appointment.RefundedAt is null
                 ? "You had paid, so the shop will send your refund in Venmo.\n\n"
                 : "") +
@@ -104,7 +164,8 @@ public class AppointmentService(
         var now = clock.GetUtcNow();
         return db.Slots
             .Include(s => s.Service)
-            .Where(s => s.ServiceId == appointment.Slot.ServiceId && s.StartsAt > now && s.RemovedAt == null && !s.Service.Retired &&
+            .Include(s => s.Staff)
+            .Where(s => s.ServiceId == appointment.Slot.ServiceId && s.StartsAt > now && s.RemovedAt == null && !s.Service.Retired && !s.Staff.Removed &&
                 !s.Appointments.Any(a => a.Status == AppointmentStatus.Confirmed ||
                     (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)))
             .OrderBy(s => s.StartsAt)
@@ -162,15 +223,20 @@ public class AppointmentService(
             return ChangeResult.SlotUnavailable;
         }
 
-        var moved = await db.Slots.AsNoTracking().Include(s => s.Service).SingleAsync(s => s.Id == slotId);
-        await RecordAsync(id, actor,
-            $"Moved from {ShopTime.Format(appointment.Slot.StartsAt, _options)} to {ShopTime.Format(moved.StartsAt, _options)}");
+        var moved = await db.Slots.AsNoTracking().Include(s => s.Service).Include(s => s.Staff).SingleAsync(s => s.Id == slotId);
+        var change = $"Moved from {ShopTime.Format(appointment.Slot.StartsAt, _options)} to {ShopTime.Format(moved.StartsAt, _options)}";
+        if (moved.StaffId != appointment.Slot.StaffId)
+        {
+            change += $", now with {moved.Staff.Name}";
+        }
+
+        await RecordAsync(id, actor, change);
         await transaction.CommitAsync();
 
         // A booking the customer hadn't confirmed yet keeps needing confirmation.
         var page = appointment.Status == AppointmentStatus.Pending ? "Confirm" : "Manage";
         var sent = await email.TrySendAsync(logger, appointment.CustomerEmail, "Your appointment has moved",
-            $"Your new time: {ShopTime.Describe(moved, _options)}\n\n" +
+            $"Your new time: {ShopTime.Describe(moved, _options, await staff.HasTeamAsync())}\n\n" +
             $"Manage it here:\n\n{new Uri(_options.PublicUrl, $"Bookings/{page}/{link}")}");
         return sent ? ChangeResult.Done : ChangeResult.DoneNotNotified;
     }

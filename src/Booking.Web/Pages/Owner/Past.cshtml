@@ -1,0 +1,58 @@
+@page
+@using System.Globalization
+@model Booking.Web.Pages.Owner.PastModel
+@{ ViewData["Title"] = "Past appointments"; ViewData["Tab"] = "appointments"; }
+<h1>Appointments</h1>
+<partial name="_Segments" model="true" />
+<nav class="chips" aria-label="Show">
+    <a asp-page="/Owner/Past" aria-current="@(Model.Filter is not ("unmarked" or "noshows") ? "true" : null)">All</a>
+    <a asp-page="/Owner/Past" asp-route-filter="unmarked" aria-current="@(Model.Filter == "unmarked" ? "true" : null)">Not marked · @Model.UnmarkedCount</a>
+    <a asp-page="/Owner/Past" asp-route-filter="noshows" aria-current="@(Model.Filter == "noshows" ? "true" : null)">No-shows</a>
+</nav>
+@if (Model.Appointments.Count == 0)
+{
+    <p class="muted">Nothing here yet.</p>
+}
+@foreach (var day in Model.Appointments.GroupBy(a => ShopTime.Day(a.Slot, Model.Options)))
+{
+    <h2>@(day.Key == Model.Today ? "Today, " : "")@day.Key.ToString("ddd MMM d", CultureInfo.InvariantCulture)@(day.Key.Year == Model.Today.Year ? "" : $", {day.Key.Year}")</h2>
+    <ul class="rows">
+        @foreach (var a in day)
+        {
+            var unmarked = a.Status == AppointmentStatus.Confirmed && a.Attended is null;
+            <li class="@(unmarked ? "unmarked" : null)">
+                <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
+                    <strong>@ShopTime.Clock(a.Slot, Model.Options)</strong>
+                    <span><b>@a.CustomerName</b><small>@a.Slot.Service.Name@(Model.ShowNames ? $" · {a.Slot.Staff.Name}" : "")</small></span>
+                    @if (a.Status == AppointmentStatus.Cancelled)
+                    {
+                        <em class="off">Cancelled</em>
+                    }
+                    else if (a.Attended == true)
+                    {
+                        <em>Came</em>
+                    }
+                    else if (a.Attended == false)
+                    {
+                        <em class="bad">No-show</em>
+                    }
+                    else
+                    {
+                        <em class="mark-me">Mark</em>
+                    }
+                </a>
+                @if (unmarked)
+                {
+                    <form method="post" asp-page-handler="Mark" asp-route-id="@a.Id" asp-route-filter="@Model.Filter" asp-route-show="@Model.Show" class="quick">
+                        <button type="submit" name="attended" value="true" class="button primary small" aria-label="@a.CustomerName came">Came</button>
+                        <button type="submit" name="attended" value="false" class="button small danger" aria-label="@a.CustomerName was a no-show">No-show</button>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+}
+@if (Model.More)
+{
+    <a class="button" asp-page="/Owner/Past" asp-route-filter="@Model.Filter" asp-route-show="@(Model.Show + Booking.Web.Pages.Owner.PastModel.PageSize)">Show earlier</a>
+}

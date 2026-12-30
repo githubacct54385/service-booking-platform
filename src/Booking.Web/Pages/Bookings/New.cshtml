@@ -36,6 +36,10 @@ else
 {
     <h1>Your details</h1>
     <partial name="_Summary" model="Model.Slot" />
+    @if (Model.Any)
+    {
+        <p class="muted">You chose “Anyone”, so we picked who is free.</p>
+    }
     <form method="post" class="stack fill">
         @if (!ViewData.ModelState.IsValid)
         {

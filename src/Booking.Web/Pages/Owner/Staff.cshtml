@@ -1,0 +1,50 @@
+@page
+@model Booking.Web.Pages.Owner.StaffModel
+@{ ViewData["Title"] = "Staff"; ViewData["Tab"] = "staff"; }
+<h1>Staff</h1>
+@if (Model.Message is not null)
+{
+    <p role="status" class="card">@Model.Message</p>
+}
+<ul class="rows">
+    @foreach (var barber in Model.Barbers)
+    {
+        var count = Model.Upcoming.GetValueOrDefault(barber.Id);
+        <li class="row">
+            <span><b>@barber.Name</b><small>@count upcoming @(count == 1 ? "booking" : "bookings")</small></span>
+            <button type="button" class="button small" popovertarget="rename-@barber.Id">Rename</button>
+            @if (Model.Barbers.Count > 1)
+            {
+                <button type="button" class="button small" popovertarget="remove-@barber.Id">Remove</button>
+            }
+        </li>
+    }
+</ul>
+@foreach (var barber in Model.Barbers)
+{
+    <div id="rename-@barber.Id" class="sheet" popover>
+        <h2>Rename @barber.Name</h2>
+        <form method="post" asp-page-handler="Rename" class="stack">
+            <input type="hidden" name="id" value="@barber.Id" />
+            <label for="name-@barber.Id">New name</label>
+            <input name="name" id="name-@barber.Id" value="@barber.Name" maxlength="40" required />
+            <button type="submit" class="button primary">Save name</button>
+        </form>
+    </div>
+    <div id="remove-@barber.Id" class="sheet" popover>
+        <h2>Remove @barber.Name?</h2>
+        <p class="muted">Their open times are removed. Past visits stay in your records.</p>
+        <form method="post" asp-page-handler="Remove">
+            <input type="hidden" name="id" value="@barber.Id" />
+            <button type="submit" class="button primary">Yes, remove</button>
+        </form>
+        <button type="button" class="button" popovertarget="remove-@barber.Id" popovertargetaction="hide">Keep</button>
+    </div>
+}
+<p class="muted">Customers choose a barber once you have two or more.</p>
+<h2>Add a barber</h2>
+<form method="post" asp-page-handler="Add" class="stack">
+    <label for="name">Barber’s name</label>
+    <input name="name" id="name" maxlength="40" required />
+    <button type="submit" class="button primary">Add barber</button>
+</form>

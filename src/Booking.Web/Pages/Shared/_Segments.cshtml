@@ -1,0 +1,5 @@
+@model bool
+<nav class="segments" aria-label="When">
+    <a asp-page="/Owner/Index" aria-current="@(Model ? null : "page")">Upcoming</a>
+    <a asp-page="/Owner/Past" aria-current="@(Model ? "page" : null)">Past</a>
+</nav>

@@ -25,6 +25,10 @@ public class NewModel(
     [BindProperty]
     public Form Input { get; set; } = new();
 
+    /// <summary>The customer chose "Anyone", so the page says who was picked.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Any { get; set; }
+
     public Slot? Slot { get; private set; }
     public bool Sent { get; private set; }
     public int HoldMinutes => options.Value.HoldMinutes;

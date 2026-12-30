@@ -10,6 +10,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : Iden
     public const string OneActiveAppointmentPerSlot = "IX_Appointments_SlotId_Active";
 
     public DbSet<Service> Services => Set<Service>();
+    public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Slot> Slots => Set<Slot>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
@@ -25,6 +26,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : Iden
         base.OnModelCreating(model);
         model.Entity<AppointmentEvent>().Property(e => e.Action).HasMaxLength(200);
         model.Entity<AppointmentEvent>().HasOne<Appointment>().WithMany().HasForeignKey(e => e.AppointmentId);
+        model.Entity<Staff>().Property(s => s.Name).HasMaxLength(Data.Staff.MaxNameLength);
         model.Entity<Service>().Property(s => s.Name).HasMaxLength(100);
         model.Entity<Service>().Property(s => s.Price).HasPrecision(8, 2);
         model.Entity<ShopSettings>().Property(s => s.VenmoUsername).HasMaxLength(30);

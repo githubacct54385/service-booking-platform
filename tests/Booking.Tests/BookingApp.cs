@@ -18,7 +18,10 @@ namespace Booking.Tests;
 /// <summary>One real PostgreSQL server for the run. Each app gets its own database.</summary>
 public sealed class Postgres : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    // Every test has its own database, and so its own pool of connections, which stay open for a while.
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithCommand("-c", "max_connections=500")
+        .Build();
 
     public string NewDatabase() =>
         new Npgsql.NpgsqlConnectionStringBuilder(_container.GetConnectionString())

@@ -15,6 +15,9 @@ public class OwnerManagementTests(Postgres postgres)
     private static Task<int> SlotCount(BookingApp app) =>
         app.QueryAsync(db => db.Slots.CountAsync(s => s.RemovedAt == null));
 
+    private static async Task<string> OnlyStaffAsync(BookingApp app) =>
+        $"{await app.QueryAsync(db => db.Staff.Select(s => s.Id).SingleAsync())}";
+
     /// <summary>A shop time far enough ahead that no sample data is there.</summary>
     private static string Free(string time) => $"{DateTime.UtcNow.AddDays(60):yyyy-MM-dd}T{time}";
 
@@ -26,7 +29,7 @@ public class OwnerManagementTests(Postgres postgres)
 
         await PostAsync(owner.Client, "Owner/Schedule", "AddService", ("name", "Hot towel shave"), ("minutes", "45"));
         var service = await app.QueryAsync(db => db.Services.Where(s => s.Name == "Hot towel shave").Select(s => s.Id).SingleAsync());
-        var page = await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("startsAt", Free("10:00")));
+        var page = await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("staffId", await OnlyStaffAsync(app)), ("startsAt", Free("10:00")));
 
         Assert.Contains("Time added.", page);
         Assert.Contains("Hot towel shave", await app.Browser().GetStringAsync("/"));
@@ -39,10 +42,10 @@ public class OwnerManagementTests(Postgres postgres)
         using var app = new BookingApp(postgres);
         var owner = await app.SignedInOwnerAsync();
         var service = await app.QueryAsync(db => db.Services.Select(s => s.Id).FirstAsync());
-        await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("startsAt", Free("10:00")));
+        await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("staffId", await OnlyStaffAsync(app)), ("startsAt", Free("10:00")));
         var before = await SlotCount(app);
 
-        var page = await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("startsAt", Free("10:15")));
+        var page = await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("staffId", await OnlyStaffAsync(app)), ("startsAt", Free("10:15")));
 
         Assert.Contains("overlaps", page);
         Assert.Equal(before, await SlotCount(app));

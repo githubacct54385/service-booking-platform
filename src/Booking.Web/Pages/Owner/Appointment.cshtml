@@ -10,6 +10,40 @@
 }
 <partial name="_Summary" model="a.Slot" />
 <p class="status">@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : a.Status.ToString())</p>
+@if (Model.CanMark)
+{
+    <div class="card pay">
+        @if (a.Attended is null)
+        {
+            <h2>Did @a.CustomerName show up?</h2>
+            <form method="post" asp-page-handler="Attendance" class="pair">
+                <button type="submit" name="attended" value="true" class="button primary">Came</button>
+                <button type="submit" name="attended" value="false" class="button danger">No-show</button>
+            </form>
+        }
+        else
+        {
+            <div class="line">
+                <em class="badge @(a.Attended == false ? "bad" : null)">@(a.Attended == true ? "Came" : "No-show")</em>
+                <form method="post" asp-page-handler="Attendance"><button type="submit" class="button small">Undo</button></form>
+            </div>
+        }
+    </div>
+}
+@if (Model.EarlierVisits > 0 || Model.EarlierNoShows.Count > 0)
+{
+    <div class="card">
+        <h2>This customer</h2>
+        <p class="muted">
+            @Model.EarlierVisits earlier @(Model.EarlierVisits == 1 ? "visit" : "visits") ·
+            @Model.EarlierNoShows.Count earlier @(Model.EarlierNoShows.Count == 1 ? "no-show" : "no-shows")
+            @if (Model.EarlierNoShows.Count > 0)
+            {
+                @:(last @ShopTime.Of(Model.EarlierNoShows[^1], Model.Options).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture))
+            }
+        </p>
+    </div>
+}
 @if (a.PaidAt is not null && a.Status == AppointmentStatus.Cancelled)
 {
     <div class="card pay due">
@@ -41,7 +75,7 @@ else if (a.Status == AppointmentStatus.Confirmed && Model.TakesVenmo && Money.Du
         <form method="post" asp-page-handler="Paid"><button type="submit" class="button primary">Mark paid</button></form>
     </div>
 }
-@if (a.Status is AppointmentStatus.Confirmed or AppointmentStatus.Pending)
+@if (Model.CanChange)
 {
     @if (Model.Alternatives.Count > 0)
     {
@@ -50,7 +84,7 @@ else if (a.Status == AppointmentStatus.Confirmed && Model.TakesVenmo && Money.Du
             <select name="slotId" id="slotId">
                 @foreach (var slot in Model.Alternatives)
                 {
-                    <option value="@slot.Id">@ShopTime.Format(slot.StartsAt, Model.Options)</option>
+                    <option value="@slot.Id">@ShopTime.Format(slot.StartsAt, Model.Options)@(Model.HasTeam ? $" · {slot.Staff.Name}" : "")</option>
                 }
             </select>
             <button type="submit" class="button primary">Move appointment</button>

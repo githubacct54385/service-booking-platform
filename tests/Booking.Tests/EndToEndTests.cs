@@ -182,4 +182,40 @@ public class EndToEndTests(Postgres postgres)
         await site.ClickAsync("Sign out");
         await site.SeesAsync("Owner sign-in");
     }
+
+    [Fact]
+    public async Task Owner_adds_a_barber_and_customers_choose_one_in_a_real_browser()
+    {
+        await using var site = await StartAsync();
+        var page = site.Page;
+
+        await site.GoAsync("Owner");
+        await page.GetByLabel("Email").FillAsync(BookingApp.OwnerEmail);
+        await page.GetByLabel("Password").FillAsync(site.App.OwnerPassword);
+        await site.ClickAsync("Sign in");
+        var key = await page.Locator("#key").InnerTextAsync();
+        await page.GetByLabel("Code").FillAsync(Totp.Code(key));
+        await site.ClickAsync("Turn on two-factor");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Skip for now" }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Staff", Exact = true }).ClickAsync();
+        await page.GetByLabel("Barber’s name").FillAsync("Marcus");
+        await site.ClickAsync("Add barber");
+        await site.SeesAsync("Barber added.");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Times", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "+ Add a time" }).ClickAsync();
+        await page.GetByLabel("Barber", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "Marcus" });
+        await page.GetByLabel("Starts (shop time)").FillAsync($"{DateTime.UtcNow.AddDays(60):yyyy-MM-dd}T10:00");
+        await site.ClickAsync("Add time");
+        await site.SeesAsync("Time added.");
+
+        await site.GoAsync("");
+        // Services are listed by name when adding a time, so his is the beard trim.
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("^Beard trim") }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Marcus", Exact = true }).ClickAsync();
+        await page.Locator(".times label").First.ClickAsync();
+        await page.Locator(".pick button").ClickAsync();
+        await site.SeesAsync("with Marcus");
+    }
 }
