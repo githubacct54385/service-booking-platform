@@ -15,6 +15,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : Iden
 
     public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
 
+    public DbSet<ShopSettings> ShopSettings => Set<ShopSettings>();
+
     /// <summary>Keys that protect sign-in cookies and forms, so they survive a restart on any host.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -24,12 +26,17 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : Iden
         model.Entity<AppointmentEvent>().Property(e => e.Action).HasMaxLength(200);
         model.Entity<AppointmentEvent>().HasOne<Appointment>().WithMany().HasForeignKey(e => e.AppointmentId);
         model.Entity<Service>().Property(s => s.Name).HasMaxLength(100);
+        model.Entity<Service>().Property(s => s.Price).HasPrecision(8, 2);
+        model.Entity<ShopSettings>().Property(s => s.VenmoUsername).HasMaxLength(30);
 
         model.Entity<Appointment>(a =>
         {
             a.Property(x => x.CustomerName).HasMaxLength(100);
             a.Property(x => x.CustomerEmail).HasMaxLength(254);
             a.Property(x => x.TokenHash).HasMaxLength(64);
+            a.Property(x => x.PaymentCode).HasMaxLength(6);
+            a.Property(x => x.Price).HasPrecision(8, 2);
+            a.Property(x => x.PaidAmount).HasPrecision(8, 2);
             a.HasIndex(x => x.TokenHash).IsUnique();
             // The database, not application code, is what prevents double booking.
             a.HasIndex(x => x.SlotId)

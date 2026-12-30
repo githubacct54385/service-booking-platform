@@ -1,5 +1,6 @@
 @page
 @using System.Globalization
+@using Booking.Web.Payments
 @model Booking.Web.Pages.Owner.ScheduleModel
 @{
     ViewData["Title"] = Model.View == "services" ? "Services" : "Times";
@@ -16,7 +17,8 @@
         @foreach (var service in Model.Services)
         {
             <li class="row">
-                <span><b>@service.Name</b><small>@service.DurationMinutes min</small></span>
+                <span><b>@service.Name</b><small>@service.DurationMinutes min@(service.Price is { } price ? $" · {Money.Format(price)}" : "")</small></span>
+                <button type="button" class="button small" popovertarget="price-@service.Id">Edit price</button>
                 <form method="post" asp-page-handler="Retire">
                     <input type="hidden" name="id" value="@service.Id" />
                     <button type="submit" class="button small">Retire</button>
@@ -24,12 +26,26 @@
             </li>
         }
     </ul>
+    @foreach (var service in Model.Services)
+    {
+        <div id="price-@service.Id" class="sheet" popover>
+            <h2>@service.Name</h2>
+            <form method="post" asp-page-handler="Price" class="stack">
+                <input type="hidden" name="id" value="@service.Id" />
+                <label for="price-input-@service.Id">Price in dollars</label>
+                <input name="price" id="price-input-@service.Id" inputmode="decimal" value="@service.Price?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                <button type="submit" class="button primary">Save price</button>
+            </form>
+        </div>
+    }
     <h2>New service</h2>
     <form method="post" asp-page-handler="AddService" class="stack">
         <label for="name">New service</label>
         <input name="name" id="name" maxlength="100" required />
         <label for="minutes">Minutes</label>
         <input name="minutes" id="minutes" type="number" min="5" max="480" value="30" required />
+        <label for="price">Price in dollars (optional)</label>
+        <input name="price" id="price" inputmode="decimal" />
         <button type="submit" class="button primary">Add service</button>
     </form>
 }

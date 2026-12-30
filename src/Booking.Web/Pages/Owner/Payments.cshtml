@@ -1,0 +1,47 @@
+@page
+@model Booking.Web.Pages.Owner.PaymentsModel
+@{
+    ViewData["Title"] = "Payments";
+    // First sign-in asks once, without the dashboard around it.
+    var firstTime = Model.Setup && Model.Username is null;
+    if (!firstTime)
+    {
+        ViewData["Tab"] = "payments";
+    }
+}
+<h1>@(firstTime ? "Take payments with Venmo?" : "Payments")</h1>
+@if (firstTime)
+{
+    <p>Customers get a Pay with Venmo button after booking. You can add this later under Payments.</p>
+}
+@if (Model.Message is not null)
+{
+    <p role="status" class="card">@Model.Message</p>
+}
+@if (Model.Username is not null)
+{
+    <div class="card">
+        <p class="muted">Customers pay</p>
+        <h2>@("@" + Model.Username)</h2>
+    </div>
+    <h2>Change username</h2>
+}
+<form method="post" asp-page-handler="Save" asp-route-setup="@(firstTime ? "true" : null)" class="stack fill">
+    <label for="username">@(Model.Username is null ? "Venmo business username" : "New Venmo business username")</label>
+    <input name="username" id="username" maxlength="31" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="@("@your-business")" required />
+    <p class="muted">Use a business profile. Venmo does not allow a personal profile to take payment for services unless the payment is tagged as a purchase.</p>
+    <label for="code">Code from your authenticator app</label>
+    <input name="code" id="code" inputmode="numeric" autocomplete="one-time-code" required />
+    <p class="muted">We email you whenever this changes.</p>
+    <div class="actions">
+        <button type="submit" class="button primary">@(Model.Username is null ? "Save username" : "Save change")</button>
+        @if (firstTime)
+        {
+            <a class="button" asp-page="/Owner/Index">Skip for now</a>
+        }
+    </div>
+</form>
+@if (Model.Username is not null)
+{
+    <form method="post" asp-page-handler="Off" class="stack"><button type="submit" class="button">Turn Venmo off</button></form>
+}

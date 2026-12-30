@@ -96,6 +96,7 @@ public class BookingService(
         var appointment = new Appointment
         {
             SlotId = slotId,
+            Price = await db.Slots.Where(s => s.Id == slotId).Select(s => s.Service.Price).SingleAsync(),
             CustomerName = name.Trim(),
             CustomerEmail = address,
             TokenHash = LinkToken.Hash(token),

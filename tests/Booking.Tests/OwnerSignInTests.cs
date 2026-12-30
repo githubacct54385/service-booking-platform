@@ -13,6 +13,7 @@ public class OwnerSignInTests(Postgres postgres)
     }
 
     [Theory]
+    [InlineData("Owner/Payments")]
     [InlineData("Owner")]
     [InlineData("Owner/Schedule")]
     [InlineData("Owner/Appointment/1")]

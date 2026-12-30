@@ -31,11 +31,15 @@ public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> optio
             .ToListAsync();
     }
 
-    public async Task AddServiceAsync(string name, int minutes)
+    public async Task AddServiceAsync(string name, int minutes, decimal? price = null)
     {
-        db.Services.Add(new Service { Name = name.Trim(), DurationMinutes = minutes });
+        db.Services.Add(new Service { Name = name.Trim(), DurationMinutes = minutes, Price = price });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Applies to new bookings. Existing ones keep the price they were booked at.</summary>
+    public Task SetPriceAsync(int id, decimal? price) =>
+        db.Services.Where(s => s.Id == id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Price, price));
 
     public Task RetireServiceAsync(int id) =>
         db.Services.Where(s => s.Id == id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Retired, true));

@@ -1,8 +1,24 @@
 @page
 @using System.Globalization
+@using Booking.Web.Payments
 @model Booking.Web.Pages.Owner.IndexModel
 @{ ViewData["Title"] = "Appointments"; ViewData["Tab"] = "appointments"; }
 <h1 id="appointments">Appointments</h1>
+@if (Model.RefundsDue.Count > 0)
+{
+    <h2>Refunds due</h2>
+    <ul class="rows">
+        @foreach (var a in Model.RefundsDue)
+        {
+            <li>
+                <a class="row due" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
+                    <strong>@Money.Format(a.PaidAmount!.Value)</strong>
+                    <span><b>@a.CustomerName</b><small>Cancelled · note @a.PaymentCode</small></span>
+                </a>
+            </li>
+        }
+    </ul>
+}
 @if (Model.Days.Selected is not { } day)
 {
     <p class="muted">No upcoming times. Add some under Times.</p>
@@ -20,7 +36,14 @@ else
                     <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
                         <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
                         <span><b>@a.CustomerName</b><small>@row.Slot.Service.Name · @a.CustomerEmail</small></span>
-                        <em>@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : "Confirmed")</em>
+                        @if (a.PaidAt is not null)
+                        {
+                            <em class="paid">Paid</em>
+                        }
+                        else
+                        {
+                            <em>@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : "Confirmed")</em>
+                        }
                     </a>
                 }
                 else

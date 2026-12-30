@@ -14,6 +14,15 @@ move or cancel appointments. The customer is emailed, and every change is record
 **Installable.** It works on phones, tablets and computers, and can be added to a home screen as an app.
 Offline it shows a notice. No page with anyone's details is stored on the device.
 
+## Venmo payments
+
+Optional. The owner saves a Venmo username at first sign-in or later under Payments, and gives services a price.
+Booked customers then get a **Pay with Venmo** button. The app never handles money and cannot see Venmo, so the
+owner checks there and taps **Mark paid**. A paid booking that is cancelled is listed as a refund due.
+
+Use a Venmo business profile. The link fills in the amount and a payment note; Venmo does not document that
+format, so try it on a phone with the real profile. The page also shows both, to type in by hand.
+
 ## Demo mode
 
 With no `Smtp__Host` set, nothing is emailed. The booking page says an email would be sent and shows the
@@ -83,6 +92,9 @@ dotnet test
 | Changing someone else's appointment | Found only through their secret link, never a posted id; owner pages need two-factor |
 | Disputes over who changed what | Each change is recorded with customer or owner and the time |
 | Forged requests and host names | Anti-forgery tokens, allowed host list, links built from configuration |
+| Payments redirected by someone using the owner's session | Changing the Venmo username needs a fresh authenticator code, wrong codes lock the account, and the owner is emailed |
+| Faked payment | Only a signed-in owner can mark a booking paid |
+| Personal details in Venmo | The payment note holds only a random code |
 | Secrets in the repository | Supplied through the environment, scanned for on every change |
 
 Each row about bookings, links and requests has an automated test in `tests/`.
@@ -93,5 +105,6 @@ Known limits, to fix before any real use:
 - On Fly, other apps in the same organization can reach the app directly and could fake that header.
 - Link tokens appear in URLs that a proxy may log.
 - Anyone who knows the owner's email can lock the account for 15 minutes by guessing.
+- Past appointments are not listed, so mark payments before the appointment time.
 - The authenticator key is stored unencrypted in the database.
 - Old customer records are not yet deleted, and there is no privacy notice.

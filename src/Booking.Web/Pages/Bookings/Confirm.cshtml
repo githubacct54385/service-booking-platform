@@ -9,6 +9,10 @@
         <p class="mark" aria-hidden="true">✓</p>
         <h1>You're booked</h1>
         <partial name="_Summary" model="Model.Slot" />
+        @if (Model.Pay is not null)
+        {
+            <partial name="_Pay" model="Model.Pay" />
+        }
         @if (Smtp.Value.Enabled)
         {
             <p class="muted">Use the link in your email to change or cancel, up to @Model.Options.NoticeHours hours before.</p>
@@ -20,7 +24,7 @@
     </div>
     <div class="actions">
         <a class="button" asp-page="/Bookings/Manage" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a>
-        <button type="button" class="button primary" data-install hidden>Add @Model.Options.ShopName to your phone</button>
+        <button type="button" class="button@(Model.Pay is null ? " primary" : "")" data-install hidden>Add @Model.Options.ShopName to your phone</button>
     </div>
 }
 else if (Model.CanConfirm)

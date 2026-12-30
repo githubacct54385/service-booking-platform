@@ -1,6 +1,7 @@
 using Booking.Web.Bookings;
 using Booking.Web.Data;
 using Booking.Web.Email;
+using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -9,13 +10,15 @@ namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AppointmentModel(
-    AppointmentService service, IOptions<BookingOptions> options, IOptions<SmtpOptions> smtp) : PageModel
+    AppointmentService service, PaymentService payments,
+    IOptions<BookingOptions> options, IOptions<SmtpOptions> smtp) : PageModel
 {
     public BookingOptions Options => options.Value;
     public Appointment? Appointment { get; private set; }
     public List<Slot> Alternatives { get; private set; } = [];
     public List<AppointmentEvent> History { get; private set; } = [];
     public string? Message { get; private set; }
+    public bool TakesVenmo { get; private set; }
 
     public Task<IActionResult> OnGetAsync(int id) => LoadAsync(id);
 
@@ -28,6 +31,30 @@ public class AppointmentModel(
     public async Task<IActionResult> OnPostMoveAsync(int id, int slotId)
     {
         Message = Explain(await service.MoveAsync(id, slotId, Actor.Owner), "Moved.");
+        return await LoadAsync(id);
+    }
+
+    public async Task<IActionResult> OnPostPaidAsync(int id)
+    {
+        await payments.MarkPaidAsync(id);
+        return await LoadAsync(id);
+    }
+
+    public async Task<IActionResult> OnPostUnpaidAsync(int id)
+    {
+        await payments.UndoPaidAsync(id);
+        return await LoadAsync(id);
+    }
+
+    public async Task<IActionResult> OnPostRefundedAsync(int id)
+    {
+        await payments.MarkRefundedAsync(id);
+        return await LoadAsync(id);
+    }
+
+    public async Task<IActionResult> OnPostUnrefundedAsync(int id)
+    {
+        await payments.UndoRefundAsync(id);
         return await LoadAsync(id);
     }
 
@@ -50,6 +77,7 @@ public class AppointmentModel(
 
         Alternatives = await service.AlternativesAsync(Appointment);
         History = await service.HistoryAsync(id);
+        TakesVenmo = await payments.VenmoAsync() is not null;
         return Page();
     }
 }

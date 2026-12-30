@@ -1,4 +1,5 @@
 @page "{id:int}"
+@using Booking.Web.Payments
 @model Booking.Web.Pages.Owner.AppointmentModel
 @{ ViewData["Title"] = "Appointment"; ViewData["Tab"] = "appointments"; var a = Model.Appointment!; }
 <h1>@a.CustomerName</h1>
@@ -9,6 +10,37 @@
 }
 <partial name="_Summary" model="a.Slot" />
 <p class="status">@(a.Status == AppointmentStatus.Pending ? "Waiting for email" : a.Status.ToString())</p>
+@if (a.PaidAt is not null && a.Status == AppointmentStatus.Cancelled)
+{
+    <div class="card pay due">
+        @if (a.RefundedAt is null)
+        {
+            <h2>Refund due</h2>
+            <p>This appointment was paid. Send @Money.Format(a.PaidAmount!.Value) back in Venmo (note <b>@a.PaymentCode</b>).</p>
+            <form method="post" asp-page-handler="Refunded"><button type="submit" class="button primary">Mark refunded</button></form>
+        }
+        else
+        {
+            <div class="line"><span>✓ Refunded</span><strong>@Money.Format(a.PaidAmount!.Value)</strong></div>
+            <form method="post" asp-page-handler="Unrefunded"><button type="submit" class="button">Undo</button></form>
+        }
+    </div>
+}
+else if (a.PaidAt is not null)
+{
+    <div class="card pay">
+        <div class="line"><span>✓ Paid</span><strong>@Money.Format(a.PaidAmount!.Value)</strong></div>
+        <form method="post" asp-page-handler="Unpaid"><button type="submit" class="button">Undo</button></form>
+    </div>
+}
+else if (a.Status == AppointmentStatus.Confirmed && Model.TakesVenmo && Money.Due(a) is { } due)
+{
+    <div class="card pay">
+        <div class="line"><span>Not marked paid</span><strong>@Money.Format(due)</strong></div>
+        <p class="muted">Check your Venmo for @Money.Format(due) with the note <b>@a.PaymentCode</b> before you mark it.</p>
+        <form method="post" asp-page-handler="Paid"><button type="submit" class="button primary">Mark paid</button></form>
+    </div>
+}
 @if (a.Status is AppointmentStatus.Confirmed or AppointmentStatus.Pending)
 {
     @if (Model.Alternatives.Count > 0)

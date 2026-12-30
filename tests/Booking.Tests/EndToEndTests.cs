@@ -112,6 +112,40 @@ public class EndToEndTests(Postgres postgres)
     }
 
     [Fact]
+    public async Task Customer_pays_by_venmo_and_the_owner_marks_it_in_a_real_browser()
+    {
+        await using var site = await StartAsync();
+        var page = site.Page;
+
+        await site.GoAsync("Owner");
+        await page.GetByLabel("Email").FillAsync(BookingApp.OwnerEmail);
+        await page.GetByLabel("Password").FillAsync(site.App.OwnerPassword);
+        await site.ClickAsync("Sign in");
+        var key = await page.Locator("#key").InnerTextAsync();
+        await page.GetByLabel("Code").FillAsync(Totp.Code(key));
+        await site.ClickAsync("Turn on two-factor");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue" }).ClickAsync();
+        await page.GetByLabel("Venmo business username").FillAsync("@sample-barber");
+        await page.GetByLabel("Code from your authenticator app").FillAsync(Totp.Code(key));
+        await site.ClickAsync("Save username");
+        await site.SeesAsync("Customers pay");
+
+        await OpenNewBookingAsync(site);
+        var link = page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex(@"^Pay \$\d+ with Venmo$") });
+        Assert.StartsWith("https://venmo.com/u/sample-barber?txn=pay&amount=", await link.GetAttributeAsync("href"));
+        var manage = page.Url;
+
+        await site.GoAsync("Owner");
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("Haircut|Beard trim") }).ClickAsync();
+        await site.ClickAsync("Mark paid");
+        await site.SeesAsync("✓ Paid");
+
+        await page.GotoAsync(manage);
+        await site.SeesAsync("The shop marked your payment as received.");
+        await Assertions.Expect(link).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Owner_sets_up_two_factor_and_manages_the_shop_in_a_real_browser()
     {
         await using var site = await StartAsync();
@@ -126,7 +160,9 @@ public class EndToEndTests(Postgres postgres)
         await page.GetByLabel("Code").FillAsync(Totp.Code(key));
         await site.ClickAsync("Turn on two-factor");
         await site.SeesAsync("Save your recovery codes");
-        await page.GetByRole(AriaRole.Link, new() { Name = "Go to the dashboard" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue" }).ClickAsync();
+        await site.SeesAsync("Take payments with Venmo?");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Skip for now" }).ClickAsync();
 
         await page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("Haircut|Beard trim") }).ClickAsync();
         await site.ClickAsync("Cancel appointment");
