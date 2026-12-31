@@ -10,12 +10,11 @@ The two share nothing but the code:
 |---|---|---|
 | Fly app | `YOUR-APP-staging` | `YOUR-APP` |
 | Address | `https://YOUR-APP-staging.fly.dev` | `https://YOUR-APP.fly.dev` |
-| Fly private network | `booking-staging` | `booking-prod` |
+| Fly private network | `YOUR-APP-staging` | `YOUR-APP-prod` |
 | Neon project | `booking-staging` | `booking-prod` |
-| Settings file | `staging.secrets` | `prod.secrets` |
 
 Wherever you see `YOUR-APP`, use a name of your choice. It must not be taken by anyone else on Fly.
-Set up staging all the way through first, then repeat for prod.
+Scripts in `scripts/` do the setup. Set up staging all the way through first, then prod.
 
 ## Cost
 
@@ -34,22 +33,17 @@ Prices and limits change, so check both pages.
 
 ## 1. Tools
 
-You need Git, OpenSSL and the Fly command line tool. On Windows, run the commands in Git Bash.
+You need Git, OpenSSL, `jq`, the Fly, Neon and GitHub command line tools, and the PostgreSQL client
+tools (`psql` and `pg_dump`, version 17 or newer). On a Mac:
 
 ```sh
-# macOS
-brew install flyctl
-
-# Linux
-curl -L https://fly.io/install.sh | sh
+brew install flyctl neonctl gh jq postgresql@17
+export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
 ```
 
-```powershell
-# Windows, in PowerShell
-powershell -Command "iwr https://fly.io/install.ps1 -useb | iex"
-```
-
-If the `fly` command isn't found afterwards, follow the note the installer prints and open a new terminal.
+Add the `export` line to `~/.zshrc` to keep it. On Linux, install the same tools with your package
+manager (`neonctl` also installs with `npm i -g neonctl`, and `flyctl` with
+`curl -L https://fly.io/install.sh | sh`). On Windows, use WSL.
 
 Then get the code:
 
@@ -58,102 +52,88 @@ git clone https://github.com/githubacct54385/service-booking-platform.git
 cd service-booking-platform
 ```
 
-## 2. Fly.io account
+## 2. Accounts and sign-in
 
-**If you don't have one:** run `fly auth signup`, then add a card under **Billing** in the dashboard.
+These are done by you, once:
 
-**If you already have one:** run `fly auth login`, then count the machines you run
-(`fly machine list -a OTHER-APP` for each app). This app adds two. If that makes more than three,
-upgrade to the Developer plan under **Billing** and set the spending alert above. An account on an
-older plan can't go back to it after changing.
-
-## 3. Neon databases
-
-**If you don't have an account:** sign up at [neon.com](https://neon.com).
-
-Create **two new projects**, `booking-staging` and `booking-prod`, apart from any you already have.
-Use projects, not two branches of one: a new branch starts as a copy of its parent's data.
-
-For each project:
-
-1. Pick PostgreSQL 17, the version the app is tested with, and a US East region, close to where
-   the app runs.
-2. Open **Connect** and turn connection pooling **off**.
-3. Note the host, database, user and password.
-
-## 4. Settings
-
-In the repository folder, make a certificate for each site. It encrypts the sign-in keys kept in that
-site's database.
+- Sign up at [fly.io](https://fly.io) and add a card under **Billing**. This app adds two machines. If
+  that makes more than three with your other apps, upgrade to the Developer plan there. An account on
+  an older plan can't go back to it after changing.
+- Sign up at [neon.com](https://neon.com).
+- Sign in to the three tools:
 
 ```sh
-for env in staging prod; do
-  MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=booking-keys-$env" -keyout dp.key -out dp.crt
-  openssl pkcs12 -export -inkey dp.key -in dp.crt -passout pass: -certpbe AES-256-CBC -keypbe AES-256-CBC -out dp.pfx
-  echo "DataProtection__Certificate=$(base64 < dp.pfx | tr -d '\n')" > $env.secrets
-  rm dp.key dp.crt dp.pfx
-done
+fly auth login
+neonctl auth
+gh auth login
 ```
 
-Open `staging.secrets` in an editor and add these lines, with your own values:
+## 3. The scripts
 
-```
-ConnectionStrings__Booking=Host=STAGING-NEON-HOST;Database=STAGING-DATABASE;Username=STAGING-USER;SSL Mode=VerifyFull;GSS Encryption Mode=Disable
-PGPASSWORD=STAGING-NEON-PASSWORD
-Booking__PublicUrl=https://YOUR-APP-staging.fly.dev/
-AllowedHosts=YOUR-APP-staging.fly.dev
-Booking__SeedSampleData=true
-Booking__ShopName=Your Shop (staging)
-Booking__TimeZone=America/Los_Angeles
-Owner__Email=YOUR-EMAIL-FOR-STAGING
-Owner__Password=A-LONG-PASSWORD
-```
+Run them from the repository folder. None takes arguments: each asks for what it needs, and shows a
+suggested answer in `[brackets]` that Enter accepts.
 
-Then do the same in `prod.secrets`, with the prod project's database values, `YOUR-APP.fly.dev` in both
-addresses, and no "(staging)" in the shop name.
+| Script | What it does |
+|---|---|
+| `scripts/neon-setup.sh` | Creates a Neon project, unless one with that name exists |
+| `scripts/fly-setup.sh` | Creates, configures and first deploys a Fly app. For prod, also sets up releases from GitHub |
+| `scripts/fly-destroy.sh` | Removes a Fly app. The database stays |
+| `scripts/neon-destroy.sh` | Deletes a Neon project you name, backing up its data first |
+| `scripts/neon-backup.sh` | Saves a copy of a database |
+| `scripts/neon-reset-password.sh` | Changes a database password and gives it to the Fly app |
 
-- Use a different owner password for each, of 12 or more characters with upper case, lower case, a
-  digit and a symbol.
-- Use a different owner email too, such as `you+staging@example.com`, so you can tell the two apart in
-  your authenticator app.
+Each asks whether you mean `staging` or `prod`.
 
-Git ignores both files. Never commit them or paste them anywhere.
+### Starting over with Neon projects you already made
 
-## 5. Deploy
-
-Staging:
+Run this once for each project you want gone:
 
 ```sh
-fly apps create YOUR-APP-staging --network booking-staging
-fly secrets import -a YOUR-APP-staging < staging.secrets
-fly deploy -a YOUR-APP-staging --ha=false
-rm staging.secrets
+scripts/neon-destroy.sh
 ```
 
-Sign in as the owner (step 6) and try a booking. Then prod:
+It lists your projects and asks which one to delete. There is no suggested answer: type the name, then
+type it again to confirm. It refuses a database that holds tables other than this app's, so a project
+belonging to another site is safe. An empty database needs no backup.
+
+### Set up
 
 ```sh
-fly apps create YOUR-APP --network booking-prod
-fly secrets import -a YOUR-APP < prod.secrets
-fly deploy -a YOUR-APP --ha=false
-rm prod.secrets
+scripts/neon-setup.sh    # answer staging
+scripts/fly-setup.sh     # answer staging
+scripts/neon-setup.sh    # answer prod
+scripts/fly-setup.sh     # answer prod
 ```
 
-`--network` keeps each app on its own private network, so staging and your other apps can't reach prod
-directly. `--ha=false` creates one machine instead of two. The app sets up its database tables when it
-starts.
+`fly-setup.sh` asks for an owner email and password for the site. Use a different password for each,
+of 12 or more characters with upper case, lower case, a digit and a symbol, and a different email for
+staging, such as `you+staging@example.com`, so you can tell the two apart in your authenticator app.
+Near the end it asks you to open `/Owner`, sign in, add the key to the authenticator app on your phone
+and save the recovery codes. Once you say you have, it removes the password from Fly.
 
-## 6. Owner accounts
+It deploys the folder as it is, so run it from an up-to-date `master` with nothing uncommitted. If
+it stops partway, run it again: it skips what is already there.
 
-On each site, open `/Owner`, sign in, add the key to an authenticator app on your phone, and save the
-recovery codes. Then remove the password from Fly, naming that site's app:
+### Remove
 
-```sh
-fly secrets unset Owner__Email Owner__Password -a YOUR-APP-staging
-fly secrets unset Owner__Email Owner__Password -a YOUR-APP
-```
+`scripts/fly-destroy.sh` asks which app, then for its full name. Removing prod also switches off
+releases from GitHub. `scripts/neon-destroy.sh` deletes the database. Neon can bring a deleted project
+back for a while with `neonctl projects recover`.
 
-## 7. Releasing a change
+A new database is empty, so after replacing one, run `fly-destroy.sh` and then `fly-setup.sh` for that
+site too.
+
+### What the scripts do with secrets
+
+- Nothing secret is in the scripts or written to the repository.
+- Settings are piped straight to Fly, so they aren't in a file, on screen or in your shell history.
+- The certificate that protects sign-in keys is made in a temporary folder that is removed at once.
+- The GitHub deploy token can deploy only the prod app, expires, and is usable only from `master`
+  after you approve.
+- Backups can hold customers' details. They are readable only by you and can't be saved inside the
+  repository.
+
+## 4. Releasing a change
 
 After a change is merged and its checks pass, put it on staging:
 
@@ -164,47 +144,20 @@ fly deploy -a YOUR-APP-staging
 ```
 
 Try it there. A change to the database is applied when the new version starts, and deploying an older
-version again doesn't undo it.
+version again doesn't undo it. Before releasing one to prod, run `scripts/neon-backup.sh`.
 
-CI also starts the built image with production settings in 256 MB, upgrades a database with data when
-the database changes, and checks the live site after a deploy. Installing the app on a phone, opening
-Venmo and judging the looks are yours to check.
+Then release to prod: open the run under **Actions** on GitHub and choose **Review deployments**. CI
+deploys and loads the live site.
 
-### Prod from GitHub
-
-CI can deploy prod for you: once a change is merged and its checks pass, it waits for your
-approval. In the repository on GitHub, under **Settings**:
-
-1. **Environments → New environment**, named `production`. Turn on **Required reviewers** and add
-   yourself. Under **Deployment branches and tags**, allow only `master`.
-2. In that environment, add the secret `FLY_API_TOKEN`. Make it with
-   `fly tokens create deploy -a YOUR-APP -x 8760h` and copy the whole line, starting with `FlyV1`. It
-   can deploy only this app and lasts a year.
-3. **Secrets and variables → Actions → Variables**, add the repository variable `FLY_APP` with your
-   prod app's name. Until it exists, CI skips the deploy.
-
-To release to prod, open the run under **Actions** and choose **Review deployments**, after trying the
-change on staging. CI deploys and then loads the live site. Without this setup, run
-`fly deploy -a YOUR-APP` yourself, without pulling in between.
-
-## Backups
-
-Neon's free plan can only rewind a database a few hours. Before releasing a database change, and
-regularly once real people book, save a copy of prod (needs the PostgreSQL 17 client tools, and asks
-for the password):
-
-```sh
-pg_dump -h PROD-NEON-HOST -U PROD-USER -d PROD-DATABASE -W -Fc -f ~/booking-prod.dump
-```
-
-The file holds customers' details. Keep it somewhere private, outside the repository.
+CI also starts the built image with production settings in 256 MB and upgrades a database with data
+when the database changes. Installing the app on a phone, opening Venmo and judging the looks are yours to
+check.
 
 ## Later
 
 - **Slow first visit:** each app and database stops when idle. `min_machines_running = 1` in
   `fly.toml` keeps the app running, which costs more, and applies to whichever site you deploy.
 - **Problems:** `fly logs -a YOUR-APP`.
-- **Remove a site:** `fly apps destroy` with its name, then delete its Neon project.
 - **Email:** add the `Smtp__` settings from "Going live" in the README with `fly secrets set`, on each
   site that should send mail. Staging can stay a demo.
 - **Real customers:** remove `Booking__SeedSampleData` from prod
