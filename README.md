@@ -85,6 +85,12 @@ pwsh tests/Booking.Tests/bin/Debug/net10.0/playwright.ps1 install chromium   # o
 dotnet test
 ```
 
+To check that the built image starts with production settings in 256 MB, as CI does:
+
+```sh
+docker build -t booking:new . && scripts/smoke-test.sh booking:new
+```
+
 ## Security choices
 
 | Risk | Defence |
