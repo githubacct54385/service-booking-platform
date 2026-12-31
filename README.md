@@ -108,7 +108,8 @@ Each row about bookings, links and requests has an automated test in `tests/`.
 Known limits, to fix before any real use:
 
 - The rate limit is per server. Behind a proxy, set `Proxy__ClientIpHeader` so it counts real visitors.
-- On Fly, other apps in the same organization can reach the app directly and could fake that header.
+- On Fly, other apps in the same organization can reach the app directly and could fake that header,
+  unless it was created on its own private network, as the deploy guide does.
 - Link tokens appear in URLs that a proxy may log.
 - Anyone who knows the owner's email can lock the account for 15 minutes by guessing.
 - The authenticator key is stored unencrypted in the database.
