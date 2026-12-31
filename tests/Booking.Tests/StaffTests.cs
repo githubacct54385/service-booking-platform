@@ -38,7 +38,7 @@ public class StaffTests(Postgres postgres)
     {
         var slot = await db.Slots.SingleAsync(s => s.Id == slotId);
         var day = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(slot.StartsAt, "America/Los_Angeles");
-        return await app.Browser().GetStringAsync($"/?service={slot.ServiceId}&day={day:yyyy-MM-dd}&barber={barber}");
+        return await app.Browser().GetStringAsync($"b/your-shop?service={slot.ServiceId}&day={day:yyyy-MM-dd}&barber={barber}");
     });
 
     [Fact]
@@ -46,7 +46,7 @@ public class StaffTests(Postgres postgres)
     {
         using var app = new BookingApp(postgres);
 
-        Assert.DoesNotContain("Choose a barber", await app.Browser().GetStringAsync("/"));
+        Assert.DoesNotContain("Choose a barber", await app.Browser().GetStringAsync(BookingApp.Home));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class StaffTests(Postgres postgres)
         Assert.DoesNotContain(BookingApp.Offer(slot), await HomeAsync(app, slot, first));
         Assert.Contains(BookingApp.Offer(twin), await HomeAsync(app, slot, second));
         await app.Browser().BookAsync(twin, "lee@example.com");
-        await app.Browser().SubmitAsync($"Bookings/Confirm/{app.Email.Sent.Last().Token}");
+        await app.Browser().SubmitAsync($"b/your-shop/Bookings/Confirm/{app.Email.Sent.Last().Token}");
         Assert.Contains("with Marcus", app.Email.Sent.Last().Body);
     }
 
@@ -103,10 +103,10 @@ public class StaffTests(Postgres postgres)
         var (_, second) = await TeamAsync(app, owner);
         var twin = await TwinSlotAsync(app, owner, await app.FirstSlotIdAsync(), second);
         var customer = app.Browser();
-        var form = await customer.FillAsync($"Bookings/New/{twin}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
+        var form = await customer.FillAsync($"b/your-shop/Bookings/New/{twin}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
 
         var removed = await PostAsync(owner.Client, "Owner/Staff", "Remove", ("id", $"{second}"));
-        var page = await customer.PostAsync($"Bookings/New/{twin}", form).PageAsync();
+        var page = await customer.PostAsync($"b/your-shop/Bookings/New/{twin}", form).PageAsync();
 
         Assert.Contains("Barber removed", removed);
         Assert.Contains("no longer available", page);
@@ -154,7 +154,7 @@ public class StaffTests(Postgres postgres)
         var (slot, token, id) = await app.BookedAsync();
         var twin = await TwinSlotAsync(app, owner, slot, second);
 
-        await PostAsync(app.Browser(), $"Bookings/Manage/{token}", "Move", ("slotId", $"{twin}"));
+        await PostAsync(app.Browser(), $"b/your-shop/Bookings/Manage/{token}", "Move", ("slotId", $"{twin}"));
 
         Assert.Equal(twin, (await app.AppointmentAsync(id)).SlotId);
         Assert.EndsWith("now with Marcus", (await app.HistoryAsync(id)).Last());

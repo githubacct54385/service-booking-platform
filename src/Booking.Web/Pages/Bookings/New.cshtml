@@ -1,4 +1,4 @@
-@page "{slotId:int}"
+@page "/b/{shop}/Bookings/New/{slotId:int}"
 @model Booking.Web.Pages.Bookings.NewModel
 @{ ViewData["Title"] = "Your details"; }
 @if (Model.Sent)
@@ -30,7 +30,7 @@ else if (Model.Slot is null)
         <h1>That time is no longer available</h1>
         <p class="muted">Pick another one.</p>
     </div>
-    <div class="actions"><a class="button primary" href="/">See open times</a></div>
+    <div class="actions"><a class="button primary" asp-page="/Index" asp-route-shop="@RouteData.Values["shop"]">See open times</a></div>
 }
 else
 {

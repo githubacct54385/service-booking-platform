@@ -1,3 +1,4 @@
+using Booking.Web.Data;
 using Booking.Web.Email;
 using Booking.Web.Payments;
 using Microsoft.AspNetCore.Identity;
@@ -9,7 +10,7 @@ namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class PaymentsModel(
-    PaymentService payments, UserManager<IdentityUser> users, IEmailSender email,
+    PaymentService payments, UserManager<Login> users, IEmailSender email,
     IOptions<SmtpOptions> smtp, ILogger<PaymentsModel> logger) : PageModel
 {
     public string? Username { get; private set; }
@@ -56,7 +57,7 @@ public class PaymentsModel(
         return Page();
     }
 
-    private async Task<string> TellAsync(IdentityUser user, string done, string change)
+    private async Task<string> TellAsync(Login user, string done, string change)
     {
         var sent = await email.TrySendAsync(logger, user.Email!, "Your Venmo setting changed",
             $"{change}\n\nIf this wasn't you, sign in and turn it off, then change your password.");

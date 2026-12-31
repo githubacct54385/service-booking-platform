@@ -8,12 +8,13 @@ using Microsoft.Extensions.Options;
 namespace Booking.Web.Pages.Bookings;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class ConfirmModel(BookingService bookings, PaymentService payments, IOptions<BookingOptions> options) : PageModel
+public class ConfirmModel(BookingService bookings, PaymentService payments, IOptions<BookingOptions> options, Tenant tenant) : PageModel
 {
     public bool Confirmed { get; private set; }
     public bool CanConfirm { get; private set; }
     public Slot? Slot { get; private set; }
     public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
     public PayCard? Pay { get; private set; }
 
     public Task OnGetAsync(string token) => LoadAsync(token);

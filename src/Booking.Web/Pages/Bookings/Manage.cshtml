@@ -1,4 +1,4 @@
-@page "{token}"
+@page "/b/{shop}/Bookings/Manage/{token}"
 @model Booking.Web.Pages.Bookings.ManageModel
 @using Microsoft.Extensions.Options
 @inject IOptions<Booking.Web.Email.SmtpOptions> Smtp
@@ -9,7 +9,7 @@
         <p class="mark" aria-hidden="true">!</p>
         <h1>This link no longer works</h1>
     </div>
-    <div class="actions"><a class="button primary" href="/">See open times</a></div>
+    <div class="actions"><a class="button primary" asp-page="/Index" asp-route-shop="@RouteData.Values["shop"]">See open times</a></div>
 }
 else if (Model.Appointment.Status == AppointmentStatus.Cancelled)
 {
@@ -26,11 +26,11 @@ else if (Model.Appointment.Status == AppointmentStatus.Cancelled)
             <p class="card">@(Model.Appointment.RefundedAt is null ? "You had paid. The shop will send your refund in Venmo." : "The shop marked your refund as sent.")</p>
         }
     </div>
-    <div class="actions"><a class="button primary" href="/">Book another time</a></div>
+    <div class="actions"><a class="button primary" asp-page="/Index" asp-route-shop="@RouteData.Values["shop"]">Book another time</a></div>
 }
 else
 {
-    ViewData["Layout"] = Model.CanChange ? "split" : null;
+    ViewData["Layout"] = Model.CanMove ? "split" : null;
     <section class="stack">
         <h1>Your appointment</h1>
         @if (Model.Message is not null)
@@ -63,7 +63,7 @@ else
             <p class="card muted">It's too late to change this online. Please contact the shop.</p>
         }
     </section>
-    @if (Model.CanChange)
+    @if (Model.CanMove)
     {
         <section class="stack">
             <h2>Move to a new time</h2>
@@ -84,6 +84,9 @@ else
                 </form>
             }
         </section>
+    }
+    @if (Model.CanChange)
+    {
         <div id="cancel" class="sheet" popover>
             <h2>Cancel this appointment?</h2>
             <p class="muted">Someone else will be able to book it.</p>

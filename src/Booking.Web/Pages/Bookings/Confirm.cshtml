@@ -1,4 +1,4 @@
-@page "{token}"
+@page "/b/{shop}/Bookings/Confirm/{token}"
 @model Booking.Web.Pages.Bookings.ConfirmModel
 @using Microsoft.Extensions.Options
 @inject IOptions<Booking.Web.Email.SmtpOptions> Smtp
@@ -23,8 +23,8 @@
         }
     </div>
     <div class="actions">
-        <a class="button" asp-page="/Bookings/Manage" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a>
-        <button type="button" class="button@(Model.Pay is null ? " primary" : "")" data-install hidden>Add @Model.Options.ShopName to your phone</button>
+        <a class="button" asp-page="/Bookings/Manage" asp-route-shop="@RouteData.Values["shop"]" asp-route-token="@RouteData.Values["token"]">Cancel or reschedule</a>
+        <button type="button" class="button@(Model.Pay is null ? " primary" : "")" data-install hidden>Add @Model.Business.Name to your phone</button>
     </div>
 }
 else if (Model.CanConfirm)
@@ -41,5 +41,5 @@ else
         <h1>This link no longer works</h1>
         <p class="muted">The hold may have expired.</p>
     </div>
-    <div class="actions"><a class="button primary" href="/">Pick another time</a></div>
+    <div class="actions"><a class="button primary" asp-page="/Index" asp-route-shop="@RouteData.Values["shop"]">Pick another time</a></div>
 }

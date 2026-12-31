@@ -37,8 +37,6 @@ public class NewModel(
     /// <summary>Set only in a demo, where there is no email to carry the link.</summary>
     public string? DemoLink => Demo ? outbox.Link : null;
 
-    public BookingOptions Options => options.Value;
-
     public async Task OnGetAsync(int slotId)
     {
         Input.SubmissionId = Guid.NewGuid();

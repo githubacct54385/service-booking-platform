@@ -3,22 +3,21 @@ using Booking.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class PastModel(
-    AppointmentService service, StaffService staff, IOptions<BookingOptions> options, TimeProvider clock) : PageModel
+    AppointmentService service, StaffService staff, Tenant tenant, TimeProvider clock) : PageModel
 {
     public const int PageSize = 30;
 
-    public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
     public List<Appointment> Appointments { get; private set; } = [];
     public bool ShowNames { get; private set; }
     public bool More { get; private set; }
     public int UnmarkedCount { get; private set; }
-    public DateOnly Today => DateOnly.FromDateTime(ShopTime.Of(clock.GetUtcNow(), options.Value));
+    public DateOnly Today => DateOnly.FromDateTime(ShopTime.Of(clock.GetUtcNow(), tenant.Current));
 
     /// <summary>"all", "unmarked" or "noshows".</summary>
     [BindProperty(SupportsGet = true)]

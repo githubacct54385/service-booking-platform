@@ -22,6 +22,7 @@ public class AppointmentService(
     IEmailSender email,
     IOptions<BookingOptions> options,
     StaffService staff,
+    Tenant tenant,
     TimeProvider clock,
     ILogger<AppointmentService> logger)
 {
@@ -150,11 +151,11 @@ public class AppointmentService(
         await transaction.CommitAsync();
 
         var sent = await email.TrySendAsync(logger, appointment.CustomerEmail, "Your appointment is cancelled",
-            $"Cancelled: {ShopTime.Describe(appointment.Slot, _options, await staff.HasTeamAsync())}\n\n" +
+            $"Cancelled: {ShopTime.Describe(appointment.Slot, tenant.Current, await staff.HasTeamAsync())}\n\n" +
             (appointment.PaidAt is not null && appointment.RefundedAt is null
                 ? "You had paid, so the shop will send your refund in Venmo.\n\n"
                 : "") +
-            $"Book another time at {_options.PublicUrl}");
+            $"Book another time at {tenant.Current.Link(_options, "")}");
         return sent ? ChangeResult.Done : ChangeResult.DoneNotNotified;
     }
 
@@ -188,7 +189,7 @@ public class AppointmentService(
             return ChangeResult.Done;
         }
 
-        if (!CanChange(appointment, actor))
+        if (!CanChange(appointment, actor) || (actor == Actor.Customer && tenant.Current.Paused))
         {
             return ChangeResult.NotAllowed;
         }
@@ -224,7 +225,7 @@ public class AppointmentService(
         }
 
         var moved = await db.Slots.AsNoTracking().Include(s => s.Service).Include(s => s.Staff).SingleAsync(s => s.Id == slotId);
-        var change = $"Moved from {ShopTime.Format(appointment.Slot.StartsAt, _options)} to {ShopTime.Format(moved.StartsAt, _options)}";
+        var change = $"Moved from {ShopTime.Format(appointment.Slot.StartsAt, tenant.Current)} to {ShopTime.Format(moved.StartsAt, tenant.Current)}";
         if (moved.StaffId != appointment.Slot.StaffId)
         {
             change += $", now with {moved.Staff.Name}";
@@ -236,8 +237,8 @@ public class AppointmentService(
         // A booking the customer hadn't confirmed yet keeps needing confirmation.
         var page = appointment.Status == AppointmentStatus.Pending ? "Confirm" : "Manage";
         var sent = await email.TrySendAsync(logger, appointment.CustomerEmail, "Your appointment has moved",
-            $"Your new time: {ShopTime.Describe(moved, _options, await staff.HasTeamAsync())}\n\n" +
-            $"Manage it here:\n\n{new Uri(_options.PublicUrl, $"Bookings/{page}/{link}")}");
+            $"Your new time: {ShopTime.Describe(moved, tenant.Current, await staff.HasTeamAsync())}\n\n" +
+            $"Manage it here:\n\n{tenant.Current.Link(_options, $"Bookings/{page}/{link}")}");
         return sent ? ChangeResult.Done : ChangeResult.DoneNotNotified;
     }
 

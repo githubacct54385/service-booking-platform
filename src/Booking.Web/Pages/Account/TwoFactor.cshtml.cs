@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Booking.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Booking.Web.Pages.Account;
 
-public class TwoFactorModel(SignInManager<IdentityUser> signIn) : PageModel
+public class TwoFactorModel(SignInManager<Login> signIn) : PageModel
 {
     [BindProperty, Required, StringLength(32)]
     public string Code { get; set; } = "";
@@ -33,7 +34,7 @@ public class TwoFactorModel(SignInManager<IdentityUser> signIn) : PageModel
             : await signIn.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
         if (result.Succeeded)
         {
-            return RedirectToPage("/Owner/Index");
+            return RedirectToPage(user.IsAdmin ? "/Admin/Index" : "/Owner/Index");
         }
 
         if (code.Contains('-'))

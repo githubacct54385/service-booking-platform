@@ -1,0 +1,26 @@
+@page "{id:int}"
+@model Booking.Web.Pages.Admin.RemoveModel
+@{ ViewData["Title"] = "Remove owner"; ViewData["Tab"] = "businesses"; }
+<p><a asp-page="/Admin/Business" asp-route-id="@Model.Summary.Business.Id">‹ @Model.Summary.Business.Name</a></p>
+<h1>Remove this owner?</h1>
+<p><b>@Model.Summary.OwnerEmail</b> · @Model.Summary.Business.Name</p>
+<div class="card">
+    <h2>What happens</h2>
+    <p class="muted">They are signed out now and can’t sign in.</p>
+    <p class="muted">The business is paused.</p>
+    <p class="muted">Its services and bookings are kept.</p>
+    <p class="muted">You can restore them or invite a new owner.</p>
+</div>
+@if (Model.Message is not null)
+{
+    <p role="alert" class="card">@Model.Message</p>
+}
+<form method="post" class="stack fill">
+    <label for="code">Code from your authenticator app</label>
+    <input name="code" id="code" inputmode="numeric" autocomplete="one-time-code" required />
+    <p class="muted">Who did this and when is recorded.</p>
+    <div class="actions">
+        <button type="submit" class="button danger">Remove owner</button>
+        <a class="button" asp-page="/Admin/Business" asp-route-id="@Model.Summary.Business.Id">Keep owner</a>
+    </div>
+</form>

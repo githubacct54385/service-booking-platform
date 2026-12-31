@@ -1,0 +1,31 @@
+@page "/invite/{token}"
+@model Booking.Web.Pages.InviteModel
+@inject Tenant Tenant
+@{ ViewData["Title"] = "Set up your account"; }
+@if (Model.Invite is null)
+{
+    <div class="notice">
+        <p class="mark" aria-hidden="true">!</p>
+        <h1>This invite no longer works</h1>
+        <p class="muted">It was already used or has expired. Ask the person who sent it for a new one.</p>
+    </div>
+}
+else
+{
+    <h1>Set up your account</h1>
+    <p>You’ve been invited to run bookings for <b>@Tenant.Current.Name</b>.</p>
+    <form method="post" class="stack fill">
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="errors"></div>
+        }
+        <label for="email">Email</label>
+        <input id="email" type="email" value="@Model.Invite.Email" autocomplete="username" readonly />
+        <label asp-for="Password">New password</label>
+        <input asp-for="Password" autocomplete="new-password" required />
+        <p class="muted">At least 12 characters, with upper case, lower case, a digit and a symbol.</p>
+        <label asp-for="Again">Repeat password</label>
+        <input asp-for="Again" autocomplete="new-password" required />
+        <div class="actions"><button type="submit" class="button primary">Next: two-factor</button></div>
+    </form>
+}

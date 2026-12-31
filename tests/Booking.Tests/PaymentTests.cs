@@ -19,7 +19,7 @@ public class PaymentTests(Postgres postgres)
         PostAsync(owner.Client, "Owner/Payments", "Save", ("username", username), ("code", code ?? Totp.Code(owner.Key)));
 
     private static Task<string> ManagePageAsync(BookingApp app, string token) =>
-        Task.FromResult(app.Browser().GetAsync($"Bookings/Manage/{token}")).Unwrap().PageAsync();
+        Task.FromResult(app.Browser().GetAsync($"b/your-shop/Bookings/Manage/{token}")).Unwrap().PageAsync();
 
     private static Task<string?> SavedAsync(BookingApp app) =>
         app.QueryAsync(db => db.ShopSettings.Select(s => s.VenmoUsername).SingleOrDefaultAsync());
@@ -103,7 +103,7 @@ public class PaymentTests(Postgres postgres)
         using var app = new BookingApp(postgres);
         var (_, _, id) = await app.BookedAsync();
         var visitor = app.Browser();
-        var form = await visitor.FillAsync("/");
+        var form = await visitor.FillAsync(BookingApp.Home);
 
         await visitor.PostAsync($"Owner/Appointment/{id}?handler=Paid", form);
 

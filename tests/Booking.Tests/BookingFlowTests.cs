@@ -20,7 +20,7 @@ public class BookingFlowTests(Postgres postgres)
         await client.BookAsync(await app.FirstSlotIdAsync(), "sam@example.com");
         var mail = Assert.Single(app.Email.Sent);
         Assert.Equal("sam@example.com", mail.To);
-        await client.SubmitAsync($"Bookings/Confirm/{mail.Token}");
+        await client.SubmitAsync($"b/your-shop/Bookings/Confirm/{mail.Token}");
 
         Assert.Equal([AppointmentStatus.Confirmed], await Statuses(app));
     }
@@ -32,7 +32,7 @@ public class BookingFlowTests(Postgres postgres)
         var client = app.Browser();
         await client.BookAsync(await app.FirstSlotIdAsync(), "sam@example.com");
 
-        await client.GetStringAsync($"Bookings/Confirm/{app.Email.Sent.Single().Token}");
+        await client.GetStringAsync($"b/your-shop/Bookings/Confirm/{app.Email.Sent.Single().Token}");
 
         Assert.Equal([AppointmentStatus.Pending], await Statuses(app));
     }
@@ -44,7 +44,7 @@ public class BookingFlowTests(Postgres postgres)
         var slot = await app.FirstSlotIdAsync();
         await app.Browser().BookAsync(slot, "first@example.com");
 
-        var page = await app.Browser().GetStringAsync($"Bookings/New/{slot}");
+        var page = await app.Browser().GetStringAsync($"b/your-shop/Bookings/New/{slot}");
 
         Assert.Contains("no longer available", page);
         Assert.DoesNotContain(BookingApp.Offer(slot), await app.HomeForAsync(slot));
@@ -58,7 +58,7 @@ public class BookingFlowTests(Postgres postgres)
 
         var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(async i =>
         {
-            await using var scope = app.Services.CreateAsyncScope();
+            await using var scope = (await app.ScopeForAsync());
             return await scope.ServiceProvider.GetRequiredService<BookingService>()
                 .HoldAsync(slot, "Sam", $"person{i}@example.com", Guid.NewGuid());
         }));
@@ -76,13 +76,13 @@ public class BookingFlowTests(Postgres postgres)
         var slot = await app.FirstSlotIdAsync();
         await client.BookAsync(slot, "slow@example.com");
         var token = app.Email.Sent.Single().Token;
-        var confirmUrl = $"Bookings/Confirm/{token}";
+        var confirmUrl = $"b/your-shop/Bookings/Confirm/{token}";
         var formPage = await client.GetStringAsync(confirmUrl);
         Assert.Contains("<form", formPage);
 
         app.Clock.Advance(TimeSpan.FromMinutes(16));
         var page = await client.GetStringAsync(confirmUrl);
-        await using (var scope = app.Services.CreateAsyncScope())
+        await using (var scope = (await app.ScopeForAsync()))
         {
             Assert.False(await scope.ServiceProvider.GetRequiredService<BookingService>().ConfirmAsync(token));
         }
@@ -145,7 +145,7 @@ public class BookingFlowTests(Postgres postgres)
     {
         using var app = new BookingApp(postgres);
         var client = app.Browser();
-        var url = $"Bookings/New/{await app.FirstSlotIdAsync()}";
+        var url = $"b/your-shop/Bookings/New/{await app.FirstSlotIdAsync()}";
         var form = await client.FillAsync(url, Details("sam@example.com"));
 
         await client.PostAsync(url, form);
@@ -165,7 +165,7 @@ public class BookingFlowTests(Postgres postgres)
 
         var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
         {
-            await using var scope = app.Services.CreateAsyncScope();
+            await using var scope = (await app.ScopeForAsync());
             return await scope.ServiceProvider.GetRequiredService<BookingService>()
                 .HoldAsync(slot, "Sam", "sam@example.com", submission);
         }));
@@ -181,7 +181,7 @@ public class BookingFlowTests(Postgres postgres)
     {
         using var app = new BookingApp(postgres);
         var client = app.Browser();
-        var url = $"Bookings/New/{await app.FirstSlotIdAsync()}";
+        var url = $"b/your-shop/Bookings/New/{await app.FirstSlotIdAsync()}";
         var first = await client.FillAsync(url, Details("sam@example.com"));
         var values = System.Web.HttpUtility.ParseQueryString(await first.ReadAsStringAsync());
         // Prepared before the slot is taken, since the form disappears afterwards.

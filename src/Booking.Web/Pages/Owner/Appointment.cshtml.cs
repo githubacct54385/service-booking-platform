@@ -11,9 +11,9 @@ namespace Booking.Web.Pages.Owner;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AppointmentModel(
     AppointmentService service, PaymentService payments, StaffService staff, TimeProvider clock,
-    IOptions<BookingOptions> options, IOptions<SmtpOptions> smtp) : PageModel
+    Tenant tenant, IOptions<SmtpOptions> smtp) : PageModel
 {
-    public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
     public Appointment? Appointment { get; private set; }
     public List<Slot> Alternatives { get; private set; } = [];
     public List<AppointmentEvent> History { get; private set; } = [];

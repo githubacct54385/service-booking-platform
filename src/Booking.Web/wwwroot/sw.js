@@ -1,6 +1,6 @@
 // Only the offline screen and what it needs to look right are ever stored.
 // Pages are never cached: they hold names, emails, secret links and times that go stale.
-const CACHE = "shell-v1";
+const CACHE = "shell-v2";
 const SHELL = [
     "/offline.html",
     "/css/site.css",

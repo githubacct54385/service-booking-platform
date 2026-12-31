@@ -11,7 +11,7 @@ public class SecurityTests(Postgres postgres)
         using var app = new BookingApp(postgres);
         var slot = await app.FirstSlotIdAsync();
 
-        var response = await app.Browser().PostAsync($"Bookings/New/{slot}", new FormUrlEncodedContent(
+        var response = await app.Browser().PostAsync($"b/your-shop/Bookings/New/{slot}", new FormUrlEncodedContent(
             new Dictionary<string, string> { ["Input.Name"] = "Sam", ["Input.Email"] = "sam@example.com" }));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -37,7 +37,7 @@ public class SecurityTests(Postgres postgres)
         using var app = new BookingApp(postgres);
         await app.Browser().BookAsync(await app.FirstSlotIdAsync(), "sam@example.com");
 
-        var page = await app.Browser().GetStringAsync("Bookings/Confirm/not-a-real-token");
+        var page = await app.Browser().GetStringAsync("b/your-shop/Bookings/Confirm/not-a-real-token");
 
         Assert.Contains("no longer works", page);
         Assert.DoesNotContain("Haircut", page);

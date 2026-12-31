@@ -89,7 +89,7 @@ else
             {
                 var booked = Model.Booked.Contains(slot.Id);
                 <li class="row" data-slot="@slot.Id">
-                    <span><b>@ShopTime.Clock(slot, Model.Options)</b><small>@slot.Service.Name@(Model.ShowNames ? $" · {slot.Staff.Name}" : "") · @(booked ? "booked" : "free")</small></span>
+                    <span><b>@ShopTime.Clock(slot, Model.Business)</b><small>@slot.Service.Name@(Model.ShowNames ? $" · {slot.Staff.Name}" : "") · @(booked ? "booked" : "free")</small></span>
                     @if (!booked)
                     {
                         <form method="post" asp-page-handler="RemoveSlot" asp-route-day="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">

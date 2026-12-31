@@ -10,10 +10,11 @@ public class BookingOptions
     [Required]
     public required Uri PublicUrl { get; set; }
 
-    /// <summary>Shown at the top of every page and as the installed app's name.</summary>
+    /// <summary>Names the first business, when the database is first set up. Later businesses are added in the admin pages.</summary>
     [Required, StringLength(30)]
     public string ShopName { get; set; } = "Your Shop";
 
+    /// <summary>The first business's time zone.</summary>
     [Required]
     public required string TimeZone { get; set; }
 

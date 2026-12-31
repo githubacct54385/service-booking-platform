@@ -19,10 +19,8 @@ public record PayCard(decimal Amount, bool Paid, string? Username, string Code)
 /// </summary>
 public partial class PaymentService(BookingDbContext db, TimeProvider clock)
 {
-    private const int SettingsId = 1;
-
     public Task<string?> VenmoAsync() =>
-        db.ShopSettings.Where(s => s.Id == SettingsId).Select(s => s.VenmoUsername).SingleOrDefaultAsync();
+        db.ShopSettings.Select(s => s.VenmoUsername).SingleOrDefaultAsync();
 
     /// <summary>The username without its "@", or null if it can't be one.</summary>
     public static string? Clean(string? username)
@@ -33,10 +31,11 @@ public partial class PaymentService(BookingDbContext db, TimeProvider clock)
 
     public async Task SaveVenmoAsync(string? username)
     {
-        var settings = await db.ShopSettings.SingleOrDefaultAsync(s => s.Id == SettingsId);
+        // Only this business's row is visible.
+        var settings = await db.ShopSettings.SingleOrDefaultAsync();
         if (settings is null)
         {
-            settings = new ShopSettings { Id = SettingsId };
+            settings = new ShopSettings();
             db.ShopSettings.Add(settings);
         }
 

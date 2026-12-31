@@ -77,6 +77,7 @@ suggested answer in `[brackets]` that Enter accepts.
 |---|---|
 | `scripts/neon-setup.sh` | Creates a Neon project, unless one with that name exists |
 | `scripts/fly-setup.sh` | Creates, configures and first deploys a Fly app, and sets up deploys to it from GitHub |
+| `scripts/fly-admin.sh` | Makes the admin account, which adds businesses |
 | `scripts/fly-destroy.sh` | Removes a Fly app. The database stays |
 | `scripts/neon-destroy.sh` | Deletes a Neon project you name, backing up its data first |
 | `scripts/neon-backup.sh` | Saves a copy of a database |
@@ -101,8 +102,10 @@ belonging to another site is safe. An empty database needs no backup.
 ```sh
 scripts/neon-setup.sh    # answer staging
 scripts/fly-setup.sh     # answer staging
+scripts/fly-admin.sh     # answer staging
 scripts/neon-setup.sh    # answer prod
 scripts/fly-setup.sh     # answer prod
+scripts/fly-admin.sh     # answer prod
 ```
 
 `fly-setup.sh` asks for an owner email and password for the site. Use a different password for each,
@@ -134,7 +137,18 @@ site too.
 - Backups can hold customers' details. They are readable only by you and can't be saved inside the
   repository.
 
-## 4. Releasing a change
+## 4. Businesses
+
+Open `/Admin` and sign in. **Add business** takes a name, the end of its address, its time zone and the
+owner's email, then shows a one-time link to send to the owner. The first business, made when the site was
+set up, is already listed. Its page is `/b/` followed by the shop name in lower case with dashes.
+
+The app serves requests as a second database role, `booking_app`, which it creates itself. There is no
+password to keep for it: it follows the database owner's, so `neon-reset-password.sh` covers both. Always
+connect to Neon's direct address, which the scripts do; the app refuses a `-pooler` one. A restored backup
+needs `pg_restore --no-owner --no-privileges`; the app sets the role's permissions again when it starts.
+
+## 5. Releasing a change
 
 When a change is merged into `master` and its checks pass, CI deploys it to staging and loads the
 live site. Try it there. To release it to prod, open the run under **Actions** on GitHub and choose

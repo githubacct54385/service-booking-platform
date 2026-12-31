@@ -1,0 +1,33 @@
+@page
+@model Booking.Web.Pages.Admin.AddModel
+@{ ViewData["Title"] = "Add a business"; ViewData["Tab"] = "businesses"; }
+@if (Model.Link is not null)
+{
+    <partial name="_Invite" model="Model.Link" />
+}
+else
+{
+    <p><a asp-page="/Admin/Index">‹ Businesses</a></p>
+    <h1>Add a business</h1>
+    @if (Model.Message is not null)
+    {
+        <p role="alert" class="card">@Model.Message</p>
+    }
+    <form method="post" class="stack fill">
+        <label for="Name">Business name</label>
+        <input name="Name" id="Name" value="@Model.Name" maxlength="30" required />
+        <label for="Slug">Booking address</label>
+        <input name="Slug" id="Slug" value="@Model.Slug" maxlength="40" autocapitalize="none" autocomplete="off" spellcheck="false" data-slug-from="Name" />
+        <p class="muted">Customers use /b/ and this. Leave it empty to make it from the name.</p>
+        <label for="TimeZone">Time zone</label>
+        <select name="TimeZone" id="TimeZone">
+            @foreach (var (id, name) in Model.Zones)
+            {
+                <option value="@id" selected="@(id == Model.TimeZone)">@name</option>
+            }
+        </select>
+        <label for="Email">Owner’s email</label>
+        <input name="Email" id="Email" type="email" value="@Model.Email" maxlength="254" autocomplete="off" required />
+        <div class="actions"><button type="submit" class="button primary">Create and get invite link</button></div>
+    </form>
+}

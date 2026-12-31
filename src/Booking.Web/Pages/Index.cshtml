@@ -1,9 +1,17 @@
-@page
+@page "/b/{shop}"
 @using System.Globalization
 @model IndexModel
 @{ ViewData["Title"] = "Book a time"; }
 <h1>Book your chair</h1>
-@if (Model.Selected is null)
+@if (Model.Business.Paused)
+{
+    <div class="notice">
+        <p class="mark" aria-hidden="true">–</p>
+        <h2>Not taking bookings</h2>
+        <p class="muted">Already booked? Use the link in your email to view or cancel it.</p>
+    </div>
+}
+else if (Model.Selected is null)
 {
     <div class="notice">
         <p class="mark" aria-hidden="true">–</p>
@@ -17,7 +25,7 @@ else
     <nav class="services" aria-label="Service">
         @foreach (var choice in Model.Services)
         {
-            <a asp-page="/Index" asp-route-service="@choice.Service.Id" asp-route-barber="@Model.Barbers?.Selected" aria-current="@(choice.Service.Id == Model.Selected.Id ? "true" : null)">
+            <a asp-page="/Index" asp-route-shop="@Model.Business.Slug" asp-route-service="@choice.Service.Id" asp-route-barber="@Model.Barbers?.Selected" aria-current="@(choice.Service.Id == Model.Selected.Id ? "true" : null)">
                 <strong>@choice.Service.Name</strong>
                 <span class="muted">@choice.Service.DurationMinutes min</span>
                 <span class="next">Next: @choice.Next.ToString("ddd h:mm tt", CultureInfo.InvariantCulture)</span>

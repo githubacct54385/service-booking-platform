@@ -1,0 +1,17 @@
+@page
+@model Booking.Web.Pages.Admin.IndexModel
+@{ ViewData["Title"] = "Businesses"; ViewData["Tab"] = "businesses"; }
+<h1 id="businesses">Businesses</h1>
+<p class="muted">@Model.Businesses.Count @(Model.Businesses.Count == 1 ? "business" : "businesses")</p>
+<ul class="rows">
+    @foreach (var item in Model.Businesses)
+    {
+        <li>
+            <a class="row" asp-page="/Admin/Business" asp-route-id="@item.Business.Id">
+                <span><b>@item.Business.Name</b><small>/b/@item.Business.Slug</small></span>
+                <partial name="_Status" model="item.Status" />
+            </a>
+        </li>
+    }
+</ul>
+<div class="actions"><a class="button primary" asp-page="/Admin/Add">Add a business</a></div>

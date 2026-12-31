@@ -1,0 +1,17 @@
+@using Booking.Web.Admin
+@model BusinessStatus
+@switch (Model)
+{
+    case BusinessStatus.Active:
+        <em class="tag ok">Active</em>
+        break;
+    case BusinessStatus.InviteSent:
+        <em class="tag wait">Invite sent</em>
+        break;
+    case BusinessStatus.NoOwner:
+        <em class="tag">No owner</em>
+        break;
+    default:
+        <em class="tag">Paused</em>
+        break;
+}

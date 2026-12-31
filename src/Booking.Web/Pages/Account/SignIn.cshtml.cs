@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Booking.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Booking.Web.Pages.Account;
 
-public class SignInModel(SignInManager<IdentityUser> signIn) : PageModel
+public class SignInModel(SignInManager<Login> signIn) : PageModel
 {
     [BindProperty, Required, EmailAddress]
     public string Email { get; set; } = "";

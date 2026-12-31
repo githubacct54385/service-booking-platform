@@ -67,7 +67,7 @@ public static class OwnerSupport
         var client = app.Browser();
         await client.BookAsync(slot, email);
         var token = app.Email.Sent.Last().Token;
-        await client.SubmitAsync($"Bookings/Confirm/{token}");
+        await client.SubmitAsync($"b/your-shop/Bookings/Confirm/{token}");
         var id = await app.QueryAsync(db => db.Appointments.Where(a => a.SlotId == slot).Select(a => a.Id).SingleAsync());
         return (slot, token, id);
     }

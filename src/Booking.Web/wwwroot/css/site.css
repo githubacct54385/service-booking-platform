@@ -134,3 +134,20 @@ code { font-size: 15px; overflow-wrap: anywhere; }
 @media (min-width: 1000px) {
     main.split { max-width: 1000px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-content: start; }
 }
+
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.share > div { flex: 1 0 100%; display: flex; flex-direction: column; }
+.tag { padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--mute); font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.tag.ok { background: var(--soft); border-color: var(--soft); color: var(--ink); }
+.tag.wait { border-color: var(--accent); color: var(--accent); }
+.pairs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 0; font-size: 14px; }
+.pairs dd { margin: 0; color: var(--mute); text-align: right; }
+.invite code { user-select: all; }
+/* One admin tab needs no bar along the bottom of a phone. */
+.admin .tabs { display: none; }
+.admin main { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.admin .actions { bottom: 0; }
+@media (min-width: 700px) {
+    .admin .tabs { display: flex; }
+    .share > div { flex: 1 1 auto; }
+}

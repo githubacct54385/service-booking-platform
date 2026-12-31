@@ -1,10 +1,9 @@
 @using Booking.Web.Bookings
 @using Booking.Web.Data
-@using Microsoft.Extensions.Options
 @model Slot
-@inject IOptions<BookingOptions> Booking
+@inject Tenant Tenant
 @inject StaffService Staff
 <div class="card">
     <h2>@Model.Service.Name@(await Staff.HasTeamAsync() ? $" with {Model.Staff.Name}" : "")</h2>
-    <p class="muted">@ShopTime.Of(Model, Booking.Value).ToString("dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture) · @ShopTime.Clock(Model, Booking.Value) · @Model.Service.DurationMinutes min</p>
+    <p class="muted">@ShopTime.Of(Model, Tenant.Current).ToString("dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture) · @ShopTime.Clock(Model, Tenant.Current) · @Model.Service.DurationMinutes min</p>
 </div>
