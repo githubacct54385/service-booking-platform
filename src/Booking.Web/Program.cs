@@ -35,6 +35,7 @@ builder.Services.AddDbContext<BookingDbContext>((services, o) =>
     o.UseNpgsql(services.GetRequiredService<AppDatabase>().Restricted).AddInterceptors(TenantInterceptor.Instance));
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<OwnerBookingService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<PaymentService>();

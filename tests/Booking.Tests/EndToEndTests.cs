@@ -218,4 +218,41 @@ public class EndToEndTests(Postgres postgres)
         await page.Locator(".pick button").ClickAsync();
         await site.SeesAsync("with Marcus");
     }
+
+    [Fact]
+    public async Task Owner_books_a_customer_in_a_real_browser()
+    {
+        await using var site = await StartAsync();
+        var page = site.Page;
+
+        await site.GoAsync("Owner");
+        await page.GetByLabel("Email").FillAsync(BookingApp.OwnerEmail);
+        await page.GetByLabel("Password").FillAsync(site.App.OwnerPassword);
+        await site.ClickAsync("Sign in");
+        var key = await page.Locator("#key").InnerTextAsync();
+        await page.GetByLabel("Code").FillAsync(Totp.Code(key));
+        await site.ClickAsync("Turn on two-factor");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Skip for now" }).ClickAsync();
+
+        // From a free time in the list, which arrives already picked.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Book", Exact = true }).First.ClickAsync();
+        await Assertions.Expect(page.Locator(".times input:checked")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.GetByLabel("Starts at")).ToBeHiddenAsync();
+        await page.GetByLabel("Customer email").FillAsync("jordan@example.com");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Book ·") }).ClickAsync();
+        await site.SeesAsync("We emailed jordan@example.com");
+
+        // A time that isn't listed, on a later day.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to bookings" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "+ New booking" }).ClickAsync();
+        await page.Locator(".days a").Nth(5).ClickAsync();
+        await page.GetByRole(AriaRole.Radio, new() { Name = "Other time" }).CheckAsync();
+        await page.GetByLabel("Starts at").FillAsync("19:15");
+        await Assertions.Expect(page.Locator("[data-label]")).ToContainTextAsync("7:15 PM");
+        await page.GetByLabel("Customer email").FillAsync("lee@example.com");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Book ·") }).ClickAsync();
+        await site.SeesAsync("7:15 PM");
+        await site.SeesAsync("We emailed lee@example.com");
+    }
 }
