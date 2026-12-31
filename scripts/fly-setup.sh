@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Creates, configures and first deploys the Fly app for one environment. For prod it also sets up
-# releases from GitHub. Asks for everything it needs. Safe to run again: what exists is left alone.
+# Creates, configures and first deploys the Fly app for one environment, then sets up deploys from
+# GitHub: every merge for staging, after your approval for prod. Asks for everything it needs.
+# Safe to run again: what exists is left alone.
 #
 #   scripts/fly-setup.sh
 #
@@ -22,11 +23,16 @@ ask FLY_ORG "Fly organization" personal
 ask alert "Email me when the Fly bill nears how many dollars?" 5
 [[ $FLY_ORG =~ ^[a-z0-9-]+$ ]] || die "that is not a Fly organization name."
 [[ $alert =~ ^[1-9][0-9]*$ ]] || die "give a whole number of dollars."
-[ "$env" != prod ] || github_ready
+github_ready
+github_names
 
 step "Set up $app"
 echo "If it is new, this deploys $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD)."
-[ "$env" != prod ] || echo "Releases from $repo will deploy here, after your approval."
+if [ "$env" = prod ]; then
+  echo "Releases from $repo will deploy here, after your approval."
+else
+  echo "Every merge in $repo will deploy here once its checks pass."
+fi
 confirm "Continue?" || exit 0
 
 ask_password() {
@@ -112,41 +118,40 @@ fi
 fly billing alert set "$alert" -o "$FLY_ORG" --yes ||
   echo "Could not set the spending alert. Set it under Billing on Fly."
 
-if [ "$env" = prod ]; then
-  step "Releases from GitHub"
-  environment="repos/$repo/environments/production"
-  branch=$(gh api "repos/$repo" --jq .default_branch)
-  # Approval and a branch limit have to be in place before the token is stored.
-  rules=$(gh api "$environment" --jq '[.protection_rules[].type] | join(" ")' 2>/dev/null || true)
-  custom=$(gh api "$environment" --jq '.deployment_branch_policy.custom_branch_policies // false' 2>/dev/null || true)
-  if [[ " $rules " != *" required_reviewers "* || $custom != true ]]; then
-    me=$(gh api user --jq .id)
-    printf '{"reviewers":[{"type":"User","id":%d}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' "$me" |
-      gh api -X PUT "$environment" --input - >/dev/null
-    echo "Deploys now wait for your approval."
-  else
-    echo "Deploys already need approval."
-  fi
-  branches=$(gh api "$environment/deployment-branch-policies" --jq '.branch_policies[].name')
-  grep -qx -- "$branch" <<<"$branches" ||
-    gh api -X POST "$environment/deployment-branch-policies" -f name="$branch" -f type=branch >/dev/null
-  others=$(grep -vx -- "$branch" <<<"$branches" || true)
-  [ -z "$others" ] || echo "Warning: these can also deploy. Remove them on GitHub if you don't mean that: $others"
-  existing=$(gh secret list --repo "$repo" --env production --json name --jq '.[].name')
-  if grep -qx FLY_API_TOKEN <<<"$existing"; then
-    echo "The deploy token is already stored."
-  else
-    # The token can deploy this app only.
-    ask days "Days the deploy token should last" 365
-    [[ $days =~ ^[1-9][0-9]*$ ]] || die "give a whole number of days."
-    token=$(fly tokens create deploy -a "$app" -x "$((days * 24))h")
-    [[ $token == FlyV1\ * ]] || die "Fly did not return a deploy token."
-    printf '%s' "$token" | gh secret set FLY_API_TOKEN --repo "$repo" --env production
-    unset token
-  fi
-  # Last, because this is what switches the deploy job on.
-  gh variable set FLY_APP --repo "$repo" --body "$app"
+step "Deploys from GitHub"
+api="repos/$repo/environments/$environment"
+branch=$(gh api "repos/$repo" --jq .default_branch)
+# The branch limit, and for prod the approval, have to be in place before the token is stored.
+rules=$(gh api "$api" --jq '[.protection_rules[].type] | join(" ")' 2>/dev/null || true)
+custom=$(gh api "$api" --jq '.deployment_branch_policy.custom_branch_policies // false' 2>/dev/null || true)
+limit='"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}'
+if [[ $env == prod && ( " $rules " != *" required_reviewers "* || $custom != true ) ]]; then
+  me=$(gh api user --jq .id)
+  printf '{"reviewers":[{"type":"User","id":%d}],%s}' "$me" "$limit" | gh api -X PUT "$api" --input - >/dev/null
+  echo "Prod deploys now wait for your approval."
+elif [[ $env == staging && $custom != true ]]; then
+  printf '{%s}' "$limit" | gh api -X PUT "$api" --input - >/dev/null
 fi
+branches=$(gh api "$api/deployment-branch-policies" --jq '.branch_policies[].name')
+grep -qx -- "$branch" <<<"$branches" ||
+  gh api -X POST "$api/deployment-branch-policies" -f name="$branch" -f type=branch >/dev/null
+others=$(grep -vx -- "$branch" <<<"$branches" || true)
+[ -z "$others" ] || echo "Warning: these can also deploy. Remove them on GitHub if you don't mean that: $others"
+
+existing=$(gh secret list --repo "$repo" --env "$environment" --json name --jq '.[].name')
+if grep -qx FLY_API_TOKEN <<<"$existing"; then
+  echo "The deploy token is already stored."
+else
+  # The token can deploy this app only.
+  ask days "Days the deploy token should last" 365
+  [[ $days =~ ^[1-9][0-9]*$ ]] || die "give a whole number of days."
+  token=$(fly tokens create deploy -a "$app" -x "$((days * 24))h")
+  [[ $token == FlyV1\ * ]] || die "Fly did not return a deploy token."
+  printf '%s' "$token" | gh secret set FLY_API_TOKEN --repo "$repo" --env "$environment"
+  unset token
+fi
+# Last, because this is what switches the deploy job on.
+gh variable set "$variable" --repo "$repo" --body "$app"
 
 secrets=$(secret_names)
 if grep -qx Owner__Password <<<"$secrets"; then
