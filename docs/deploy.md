@@ -1,16 +1,36 @@
 # Host on Fly.io with a Neon database
 
-You get a demo at `https://YOUR-APP.fly.dev` with sample times and no email service (see Demo mode in
-the README). Fly.io runs the app and Neon holds the PostgreSQL database. You don't need a domain.
+You get two demo sites with sample times and no email service (see Demo mode in the README):
+**staging**, to try changes, and **prod**, the one you show people. Fly.io runs the app and Neon holds
+the PostgreSQL databases. You don't need a domain.
+
+The two share nothing but the code:
+
+| | Staging | Prod |
+|---|---|---|
+| Fly app | `YOUR-APP-staging` | `YOUR-APP` |
+| Address | `https://YOUR-APP-staging.fly.dev` | `https://YOUR-APP.fly.dev` |
+| Fly private network | `booking-staging` | `booking-prod` |
+| Neon project | `booking-staging` | `booking-prod` |
+| Settings file | `staging.secrets` | `prod.secrets` |
 
 Wherever you see `YOUR-APP`, use a name of your choice. It must not be taken by anyone else on Fly.
+Set up staging all the way through first, then repeat for prod.
 
 ## Cost
 
 - **Neon:** the [free plan](https://neon.com/pricing) needs no card.
-- **Fly.io:** the [free plan](https://fly.io/pricing) includes $5 of usage a month once a card is on file.
-  Without a card you only get $1. Usage above $5 is billed to the card.
-  Prices change, so check both pages.
+- **Fly.io:** this guide uses two machines. The [free plan](https://fly.io/pricing) includes $5 of usage
+  a month but allows only three machines in your personal organization, counting your other apps. If
+  that isn't enough, the **Developer** plan has no monthly fee or minimum: you pay for what you use,
+  with nothing included, so your other apps are billed too. A 256 MB machine that never stops is about
+  $2.19 a month, plus small disk and traffic charges, and these stop when idle.
+- **Spending:** Developer has no cap. `fly billing alert set 5` emails you as the bill nears $5
+  ([about alerts](https://fly.io/changelog/check-credit-usage-and-spend-alerts-from-the-terminal/)).
+  A personal organization can [switch back to Free](https://docs.fly.io/about/free-plan) on its
+  **Billing** page once it fits the free limits.
+
+Prices and limits change, so check both pages.
 
 ## 1. Tools
 
@@ -42,80 +62,151 @@ cd service-booking-platform
 
 **If you don't have one:** run `fly auth signup`, then add a card under **Billing** in the dashboard.
 
-**If you already have one:** run `fly auth login`, then check two things, because your apps share them:
+**If you already have one:** run `fly auth login`, then count the machines you run
+(`fly machine list -a OTHER-APP` for each app). This app adds two. If that makes more than three,
+upgrade to the Developer plan under **Billing** and set the spending alert above. An account on an
+older plan can't go back to it after changing.
 
-- Under **Billing**, how much of the monthly allowance is already used.
-- How many machines you run (`fly machine list -a OTHER-APP` for each app). This app adds one.
-  The current free plan allows three in total.
+## 3. Neon databases
 
-Don't change plans to do this. Older plans can't be returned to once left.
+**If you don't have an account:** sign up at [neon.com](https://neon.com).
 
-## 3. Neon database
+Create **two new projects**, `booking-staging` and `booking-prod`, apart from any you already have.
+Use projects, not two branches of one: a new branch starts as a copy of its parent's data.
 
-**If you don't have an account:** sign up at [neon.com](https://neon.com). Then create a project.
+For each project:
 
-**If you already have one:** create a **new project** for this app, so it stays apart from your other data.
-
-Either way:
-
-1. Name the project and pick a US East region, close to where the app runs.
+1. Pick PostgreSQL 17, the version the app is tested with, and a US East region, close to where
+   the app runs.
 2. Open **Connect** and turn connection pooling **off**.
 3. Note the host, database, user and password.
 
 ## 4. Settings
 
-In the repository folder, make a certificate. It encrypts the sign-in keys kept in the database.
+In the repository folder, make a certificate for each site. It encrypts the sign-in keys kept in that
+site's database.
 
 ```sh
-MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=booking-keys" -keyout dp.key -out dp.crt
-openssl pkcs12 -export -inkey dp.key -in dp.crt -passout pass: -certpbe AES-256-CBC -keypbe AES-256-CBC -out dp.pfx
-echo "DataProtection__Certificate=$(base64 < dp.pfx | tr -d '\n')" > fly.secrets
-rm dp.key dp.crt dp.pfx
+for env in staging prod; do
+  MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=booking-keys-$env" -keyout dp.key -out dp.crt
+  openssl pkcs12 -export -inkey dp.key -in dp.crt -passout pass: -certpbe AES-256-CBC -keypbe AES-256-CBC -out dp.pfx
+  echo "DataProtection__Certificate=$(base64 < dp.pfx | tr -d '\n')" > $env.secrets
+  rm dp.key dp.crt dp.pfx
+done
 ```
 
-Open `fly.secrets` in an editor and add these lines, with your own values:
+Open `staging.secrets` in an editor and add these lines, with your own values:
 
 ```
-ConnectionStrings__Booking=Host=YOUR-NEON-HOST;Database=YOUR-DATABASE;Username=YOUR-USER;SSL Mode=VerifyFull;GSS Encryption Mode=Disable
-PGPASSWORD=YOUR-NEON-PASSWORD
-Booking__PublicUrl=https://YOUR-APP.fly.dev/
-AllowedHosts=YOUR-APP.fly.dev
+ConnectionStrings__Booking=Host=STAGING-NEON-HOST;Database=STAGING-DATABASE;Username=STAGING-USER;SSL Mode=VerifyFull;GSS Encryption Mode=Disable
+PGPASSWORD=STAGING-NEON-PASSWORD
+Booking__PublicUrl=https://YOUR-APP-staging.fly.dev/
+AllowedHosts=YOUR-APP-staging.fly.dev
 Booking__SeedSampleData=true
-Booking__ShopName=Your Shop
+Booking__ShopName=Your Shop (staging)
 Booking__TimeZone=America/Los_Angeles
-Owner__Email=YOUR-EMAIL
+Owner__Email=YOUR-EMAIL-FOR-STAGING
 Owner__Password=A-LONG-PASSWORD
 ```
 
-The password needs 12 or more characters with upper case, lower case, a digit and a symbol.
-Git ignores `fly.secrets`. Never commit it or paste it anywhere.
+Then do the same in `prod.secrets`, with the prod project's database values, `YOUR-APP.fly.dev` in both
+addresses, and no "(staging)" in the shop name.
+
+- Use a different owner password for each, of 12 or more characters with upper case, lower case, a
+  digit and a symbol.
+- Use a different owner email too, such as `you+staging@example.com`, so you can tell the two apart in
+  your authenticator app.
+
+Git ignores both files. Never commit them or paste them anywhere.
 
 ## 5. Deploy
 
+Staging:
+
 ```sh
-fly apps create YOUR-APP
-fly secrets import -a YOUR-APP < fly.secrets
-fly deploy -a YOUR-APP --ha=false
-rm fly.secrets
+fly apps create YOUR-APP-staging --network booking-staging
+fly secrets import -a YOUR-APP-staging < staging.secrets
+fly deploy -a YOUR-APP-staging --ha=false
+rm staging.secrets
 ```
 
-`--ha=false` creates one machine instead of two. The app sets up its database tables when it starts.
-
-## 6. Owner account
-
-Open `https://YOUR-APP.fly.dev/Owner`, sign in, add the key to an authenticator app on your phone, and
-save the recovery codes. Then remove the password from Fly:
+Sign in as the owner (step 6) and try a booking. Then prod:
 
 ```sh
+fly apps create YOUR-APP --network booking-prod
+fly secrets import -a YOUR-APP < prod.secrets
+fly deploy -a YOUR-APP --ha=false
+rm prod.secrets
+```
+
+`--network` keeps each app on its own private network, so staging and your other apps can't reach prod
+directly. `--ha=false` creates one machine instead of two. The app sets up its database tables when it
+starts.
+
+## 6. Owner accounts
+
+On each site, open `/Owner`, sign in, add the key to an authenticator app on your phone, and save the
+recovery codes. Then remove the password from Fly, naming that site's app:
+
+```sh
+fly secrets unset Owner__Email Owner__Password -a YOUR-APP-staging
 fly secrets unset Owner__Email Owner__Password -a YOUR-APP
 ```
 
+## 7. Releasing a change
+
+After a change is merged and its checks pass, put it on staging:
+
+```sh
+git switch master
+git pull
+fly deploy -a YOUR-APP-staging
+```
+
+Try it there. A change to the database is applied when the new version starts, and deploying an older
+version again doesn't undo it.
+
+CI also starts the built image with production settings in 256 MB, upgrades a database with data when
+the database changes, and checks the live site after a deploy. Installing the app on a phone, opening
+Venmo and judging the looks are yours to check.
+
+### Prod from GitHub
+
+CI can deploy prod for you: once a change is merged and its checks pass, it waits for your
+approval. In the repository on GitHub, under **Settings**:
+
+1. **Environments → New environment**, named `production`. Turn on **Required reviewers** and add
+   yourself. Under **Deployment branches and tags**, allow only `master`.
+2. In that environment, add the secret `FLY_API_TOKEN`. Make it with
+   `fly tokens create deploy -a YOUR-APP -x 8760h` and copy the whole line, starting with `FlyV1`. It
+   can deploy only this app and lasts a year.
+3. **Secrets and variables → Actions → Variables**, add the repository variable `FLY_APP` with your
+   prod app's name. Until it exists, CI skips the deploy.
+
+To release to prod, open the run under **Actions** and choose **Review deployments**, after trying the
+change on staging. CI deploys and then loads the live site. Without this setup, run
+`fly deploy -a YOUR-APP` yourself, without pulling in between.
+
+## Backups
+
+Neon's free plan can only rewind a database a few hours. Before releasing a database change, and
+regularly once real people book, save a copy of prod (needs the PostgreSQL 17 client tools, and asks
+for the password):
+
+```sh
+pg_dump -h PROD-NEON-HOST -U PROD-USER -d PROD-DATABASE -W -Fc -f ~/booking-prod.dump
+```
+
+The file holds customers' details. Keep it somewhere private, outside the repository.
+
 ## Later
 
-- **Updates:** `git pull`, then `fly deploy -a YOUR-APP`.
-- **Slow first visit:** the app and database stop when idle. `min_machines_running = 1` in `fly.toml`
-  keeps the app running, which costs more.
+- **Slow first visit:** each app and database stops when idle. `min_machines_running = 1` in
+  `fly.toml` keeps the app running, which costs more, and applies to whichever site you deploy.
 - **Problems:** `fly logs -a YOUR-APP`.
-- **Remove it:** `fly apps destroy YOUR-APP`, then delete the Neon project.
-- **Email:** add the `Smtp__` settings from "Going live" in the README with `fly secrets set`.
-- **Real customers:** remove `Booking__SeedSampleData`, and read "Known limits" in the README first.
+- **Remove a site:** `fly apps destroy` with its name, then delete its Neon project.
+- **Email:** add the `Smtp__` settings from "Going live" in the README with `fly secrets set`, on each
+  site that should send mail. Staging can stay a demo.
+- **Real customers:** remove `Booking__SeedSampleData` from prod
+  (`fly secrets unset Booking__SeedSampleData -a YOUR-APP`), and read "Known limits" in the README
+  first. Sample times already added stay until you delete them.
