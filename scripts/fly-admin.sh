@@ -4,7 +4,7 @@
 #
 #   scripts/fly-admin.sh
 #
-# Run scripts/fly-setup.sh for the same environment first.
+# Run scripts/fly-setup.sh for the same environment first, and deploy it from GitHub Actions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
@@ -13,6 +13,8 @@ fly_ready
 ask_env
 ask_app
 fly_app_exists "$app" || die "there is no Fly app named $app. Run scripts/fly-setup.sh first."
+machines=$(fly machine list -a "$app" --quiet)
+[ -n "$machines" ] || die "$app isn't deployed yet. Deploy it from GitHub Actions first."
 
 secret_names() { fly secrets list -a "$app" --json | jq -r '.[] | .name // .Name'; }
 

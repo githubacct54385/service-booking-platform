@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Creates, configures and first deploys the Fly app for one environment, then sets up deploys from
-# GitHub: every merge for staging, after your approval for prod. Asks for everything it needs.
-# Safe to run again: what exists is left alone.
+# Creates and configures the Fly app for one environment, then sets up GitHub Actions to deploy to it:
+# every merge for staging, after your approval for prod. It deploys nothing itself. Asks for everything
+# it needs. Safe to run again: what exists is left alone.
 #
 #   scripts/fly-setup.sh
 #
@@ -10,14 +10,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 
-need openssl git
+need openssl
 fly_ready
 neon_ready
 ask_env
 ask_app
 label=
 [ "$env" = prod ] || label=" (staging)"
-[ -z "$(git status --porcelain)" ] || die "you have uncommitted changes. This deploys the folder as it is."
+ask region "Fly region (iad is Virginia, near Neon's US East)" iad
+[[ $region =~ ^[a-z]{3}$ ]] || die "give a three-letter Fly region, such as iad. See: fly platform regions"
 
 ask FLY_ORG "Fly organization" personal
 ask alert "Email me when the Fly bill nears how many dollars?" 5
@@ -27,7 +28,7 @@ github_ready
 github_names
 
 step "Set up $app"
-echo "If it is new, this deploys $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD)."
+echo "Nothing is deployed by this script. Region: $region."
 if [ "$env" = prod ]; then
   echo "Releases from $repo will deploy here, after your approval."
 else
@@ -91,14 +92,6 @@ else
   unset password db_password certificate
 fi
 
-# Only the first time. Later releases go through GitHub or "fly deploy".
-machines=$(fly machine list -a "$app" --quiet)
-if [ -n "$machines" ]; then
-  echo "Already deployed."
-else
-  fly deploy -a "$app" --ha=false
-fi
-
 fly billing alert set "$alert" -o "$FLY_ORG" --yes ||
   echo "Could not set the spending alert. Set it under Billing on Fly."
 
@@ -120,7 +113,12 @@ branches=$(gh api "$api/deployment-branch-policies" --jq '.branch_policies[].nam
 grep -qx -- "$branch" <<<"$branches" ||
   gh api -X POST "$api/deployment-branch-policies" -f name="$branch" -f type=branch >/dev/null
 others=$(grep -vx -- "$branch" <<<"$branches" || true)
-[ -z "$others" ] || echo "Warning: these can also deploy. Remove them on GitHub if you don't mean that: $others"
+[ -z "$others" ] ||
+  die "the $environment environment also lets these deploy: $others. Remove them on GitHub, then run this again."
+# A token kept for the whole repository would be readable by any branch.
+shared=$(gh secret list --repo "$repo" --json name --jq '.[].name')
+! grep -qx FLY_API_TOKEN <<<"$shared" ||
+  die "FLY_API_TOKEN is a repository secret. Delete it: gh secret delete FLY_API_TOKEN --repo $repo"
 
 existing=$(gh secret list --repo "$repo" --env "$environment" --json name --jq '.[].name')
 if grep -qx FLY_API_TOKEN <<<"$existing"; then
@@ -134,19 +132,14 @@ else
   printf '%s' "$token" | gh secret set FLY_API_TOKEN --repo "$repo" --env "$environment"
   unset token
 fi
+gh variable set "$region_variable" --repo "$repo" --body "$region"
 # Last, because this is what switches the deploy job on.
 gh variable set "$variable" --repo "$repo" --body "$app"
 
-secrets=$(secret_names)
-if grep -qx Owner__Password <<<"$secrets"; then
-  step "Owner account"
-  echo "Open https://$app.fly.dev/Owner, sign in, add the key to your authenticator app"
-  echo "and save the recovery codes."
-  if confirm "Done? This removes the owner password from Fly."; then
-    fly secrets unset Owner__Email Owner__Password -a "$app"
-  else
-    echo "Run this script again when you have."
-  fi
-fi
-
-step "Done: https://$app.fly.dev"
+step "$app is set up. Nothing is deployed yet."
+cat <<NEXT
+1. Deploy it: merge something, or on GitHub open Actions, CI, Run workflow (branch $branch).
+2. When the run has finished, sign in and remove the passwords from Fly:
+     scripts/fly-owner.sh
+     scripts/fly-admin.sh
+NEXT
