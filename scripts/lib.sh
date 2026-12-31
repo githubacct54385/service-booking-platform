@@ -179,12 +179,12 @@ github_ready() {
   [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "give it as owner/name."
 }
 
-# Sets $environment (the GitHub environment for $env) and $variable (the repository variable that
-# switches its deploy job on).
+# Sets $environment (the GitHub environment for $env), $variable (the repository variable that
+# switches its deploy job on) and $region_variable (the one that says where it runs).
 github_names() {
   if [ "$env" = prod ]; then
-    environment=production variable=FLY_APP
+    environment=production variable=FLY_APP region_variable=FLY_REGION
   else
-    environment=staging variable=FLY_STAGING_APP
+    environment=staging variable=FLY_STAGING_APP region_variable=FLY_STAGING_REGION
   fi
 }

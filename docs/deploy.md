@@ -76,7 +76,8 @@ suggested answer in `[brackets]` that Enter accepts.
 | Script | What it does |
 |---|---|
 | `scripts/neon-setup.sh` | Creates a Neon project, unless one with that name exists |
-| `scripts/fly-setup.sh` | Creates, configures and first deploys a Fly app, and sets up deploys to it from GitHub |
+| `scripts/fly-setup.sh` | Creates and configures a Fly app and sets up GitHub Actions to deploy to it |
+| `scripts/fly-owner.sh` | After you sign in, removes the owner password from Fly |
 | `scripts/fly-admin.sh` | Makes the admin account, which adds businesses |
 | `scripts/fly-destroy.sh` | Removes a Fly app. The database stays |
 | `scripts/neon-destroy.sh` | Deletes a Neon project you name, backing up its data first |
@@ -102,30 +103,32 @@ belonging to another site is safe. An empty database needs no backup.
 ```sh
 scripts/neon-setup.sh    # answer staging
 scripts/fly-setup.sh     # answer staging
-scripts/fly-admin.sh     # answer staging
 scripts/neon-setup.sh    # answer prod
 scripts/fly-setup.sh     # answer prod
-scripts/fly-admin.sh     # answer prod
 ```
 
-`fly-setup.sh` asks for an owner email and password for the site. Use a different password for each,
-of 12 or more characters with upper case, lower case, a digit and a symbol, and a different email for
-staging, such as `you+staging@example.com`, so you can tell the two apart in your authenticator app.
-Near the end it asks you to open `/Owner`, sign in, add the key to the authenticator app on your phone
-and save the recovery codes. Once you say you have, it removes the password from Fly.
+`fly-setup.sh` asks for the app's name, its region, and an owner email and password for the site. Use a
+different password for each site, of 12 or more characters with upper case, lower case, a digit and a
+symbol, and a different email for staging, such as `you+staging@example.com`, so you can tell the two
+apart in your authenticator app. If it stops partway, run it again: it skips what is already there.
 
-It deploys the folder as it is, so run it from an up-to-date `master` with nothing uncommitted. If
-it stops partway, run it again: it skips what is already there.
+It deploys nothing. GitHub Actions does that, from `master` only: open **Actions**, **CI**,
+**Run workflow**, or merge a change. Staging deploys first. For prod, choose **Review deployments**.
+
+When a site is up, run these two for it:
+
+```sh
+scripts/fly-owner.sh     # sign in at /Owner, then it removes the owner password from Fly
+scripts/fly-admin.sh     # makes the admin account, then removes its password the same way
+```
 
 ### Remove
 
-`scripts/fly-destroy.sh` asks which app, then for its full name. Removing prod also switches off
 `scripts/fly-destroy.sh` asks which app, then for its full name, and switches off GitHub's deploys to
-it. deletes the database. Neon can bring a deleted project
-back for a while with `neonctl projects recover`.
+it. `scripts/neon-destroy.sh` deletes the database. Neon can bring a deleted project back for a while
+with `neonctl projects recover`.
 
-A new database is empty, so after replacing one, run `fly-destroy.sh` and then `fly-setup.sh` for that
-site too.
+A new database is empty, so after replacing one, run `fly-destroy.sh` and then set the site up again.
 
 ### What the scripts do with secrets
 
@@ -158,9 +161,26 @@ Database changes (migrations) are applied to that site's Neon database when the 
 one fails, the app doesn't answer and the run fails: see `fly logs`. Deploying an older version again
 doesn't undo a database change, so before approving one for prod, run `scripts/neon-backup.sh`.
 
-Run `scripts/fly-setup.sh` once for each site to switch this on, again if you set a site up before
-staging deployed automatically. The deploy tokens expire: to replace one, delete the `FLY_API_TOKEN`
-secret in that GitHub environment and run the script again.
+The deploy tokens expire: to replace one, delete the `FLY_API_TOKEN` secret in that GitHub environment
+and run `scripts/fly-setup.sh` again.
+
+### Who can deploy
+
+The code is public, but a copy of it reaches nothing of yours. It holds no passwords or tokens, and:
+
+- A pull request, from a fork or not, only runs the checks. GitHub gives a fork's run no secrets.
+- A fork's own Actions use the fork's secrets and variables, not yours.
+- Deploy tokens are kept in the `staging` and `production` environments, which only `master` can use.
+  Prod also waits for your approval.
+- Only people with write access to this repository can merge or use **Run workflow**.
+- The database password is on Fly only. GitHub never has it.
+
+Check these yourself on GitHub, under **Settings**:
+
+- **Collaborators:** only you. Anyone with write access can get code onto staging.
+- **Actions, General:** require approval for all outside collaborators' pull request runs.
+- **Rules:** `master` needs a pull request. Add `image` and `secrets` to the required checks.
+- Turn on two-factor sign-in for your GitHub, Fly and Neon accounts.
 
 CI also starts the built image with production settings in 256 MB and upgrades a database with data
 when the database changes. Installing the app on a phone, opening Venmo and judging the looks are yours to

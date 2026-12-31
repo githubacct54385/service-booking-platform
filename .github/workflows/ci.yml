@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [master]
+  # "Run workflow" on the Actions page, to deploy without a new merge. Needs write access.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,6 +40,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          # A run started by hand has no earlier commit of its own.
+          BASE=${BASE:-$(git rev-parse HEAD^)}
           if git diff --quiet "$BASE" HEAD -- src/Booking.Web/Data/Migrations; then
             echo "No database changes."
           else
@@ -59,7 +63,8 @@ jobs:
   # Puts every merge on staging once the checks pass. Database changes are applied when the app starts.
   # Skipped until the FLY_STAGING_APP variable is set. See docs/deploy.md.
   deploy-staging:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.FLY_STAGING_APP != ''
+    # Only master of this repository's own runs. A pull request never gets here, from a fork or not.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && vars.FLY_STAGING_APP != ''
     needs: [test, image, secrets]
     runs-on: ubuntu-latest
     environment: staging
@@ -69,9 +74,20 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
     env:
       FLY_APP: ${{ vars.FLY_STAGING_APP }}
+      REGION: ${{ vars.FLY_STAGING_REGION }}
     steps:
+      - name: Check that only chosen branches can deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          limited=$(gh api "repos/$GITHUB_REPOSITORY/environments/staging" --jq '.deployment_branch_policy.custom_branch_policies // false')
+          if [ "$limited" != true ]; then
+            echo "::error::Limit the staging environment to master. scripts/fly-setup.sh does this."
+            exit 1
+          fi
       - name: Skip if a newer commit is on master
         id: newest
         env:
@@ -85,7 +101,7 @@ jobs:
           persist-credentials: false
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         if: steps.newest.outputs.yes
-      - run: flyctl deploy --app "$FLY_APP" --remote-only --ha=false
+      - run: flyctl deploy --app "$FLY_APP" --remote-only --ha=false ${REGION:+--primary-region "$REGION"}
         if: steps.newest.outputs.yes
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
@@ -104,7 +120,7 @@ jobs:
   deploy:
     # Offered after staging has deployed. Not offered if a check or the staging deploy failed.
     if: >-
-      !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      !cancelled() && !failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' &&
       vars.FLY_APP != ''
     needs: [test, image, secrets, deploy-staging]
     runs-on: ubuntu-latest
@@ -114,6 +130,7 @@ jobs:
       actions: read
     env:
       FLY_APP: ${{ vars.FLY_APP }}
+      REGION: ${{ vars.FLY_REGION }}
     steps:
       # GitHub creates a missing environment with no rules, which would deploy without asking.
       - name: Check that deploys need approval
@@ -125,6 +142,11 @@ jobs:
             *" required_reviewers "*) ;;
             *) echo "::error::Add a required reviewer to the production environment."; exit 1 ;;
           esac
+          limited=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" --jq '.deployment_branch_policy.custom_branch_policies // false')
+          if [ "$limited" != true ]; then
+            echo "::error::Limit the production environment to master. scripts/fly-setup.sh does this."
+            exit 1
+          fi
       - name: Check that this is still the newest commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,7 +160,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-      - run: flyctl deploy --app "$FLY_APP" --remote-only --ha=false
+      - run: flyctl deploy --app "$FLY_APP" --remote-only --ha=false ${REGION:+--primary-region "$REGION"}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       # The first request may have to wake the app and the database.

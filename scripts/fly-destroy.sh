@@ -22,6 +22,9 @@ confirm_name "$app"
 variables=$(gh variable list --repo "$repo" --json name,value --jq '.[] | "\(.name)=\(.value)"')
 if grep -qx "$variable=$app" <<<"$variables"; then
   gh variable delete "$variable" --repo "$repo"
+  if grep -q "^$region_variable=" <<<"$variables"; then
+    gh variable delete "$region_variable" --repo "$repo"
+  fi
   existing=$(gh secret list --repo "$repo" --env "$environment" --json name --jq '.[].name')
   if grep -qx FLY_API_TOKEN <<<"$existing"; then
     gh secret delete FLY_API_TOKEN --repo "$repo" --env "$environment"
