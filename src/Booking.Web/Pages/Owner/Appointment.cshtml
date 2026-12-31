@@ -39,7 +39,7 @@
             @Model.EarlierNoShows.Count earlier @(Model.EarlierNoShows.Count == 1 ? "no-show" : "no-shows")
             @if (Model.EarlierNoShows.Count > 0)
             {
-                @:(last @ShopTime.Of(Model.EarlierNoShows[^1], Model.Options).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture))
+                @:(last @ShopTime.Of(Model.EarlierNoShows[^1], Model.Business).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture))
             }
         </p>
     </div>
@@ -84,7 +84,7 @@ else if (a.Status == AppointmentStatus.Confirmed && Model.TakesVenmo && Money.Du
             <select name="slotId" id="slotId">
                 @foreach (var slot in Model.Alternatives)
                 {
-                    <option value="@slot.Id">@ShopTime.Format(slot.StartsAt, Model.Options)@(Model.HasTeam ? $" · {slot.Staff.Name}" : "")</option>
+                    <option value="@slot.Id">@ShopTime.Format(slot.StartsAt, Model.Business)@(Model.HasTeam ? $" · {slot.Staff.Name}" : "")</option>
                 }
             </select>
             <button type="submit" class="button primary">Move appointment</button>
@@ -98,7 +98,7 @@ else if (a.Status == AppointmentStatus.Confirmed && Model.TakesVenmo && Money.Du
     <ul class="history muted">
         @foreach (var e in Model.History)
         {
-            <li>@ShopTime.Format(e.At, Model.Options): @e.Actor, @e.Action</li>
+            <li>@ShopTime.Format(e.At, Model.Business): @e.Actor, @e.Action</li>
         }
     </ul>
 }

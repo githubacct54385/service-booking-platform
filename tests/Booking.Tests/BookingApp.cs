@@ -66,6 +66,8 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
     // Made up for each run, so no password is written in the repository.
     public string OwnerPassword { get; } = $"Aa1!{Guid.NewGuid():N}";
     public const string OwnerEmail = "owner@example.com";
+    public string AdminPassword { get; } = $"Aa1!{Guid.NewGuid():N}";
+    public const string AdminEmail = "admin@example.com";
 
     public FakeEmailSender Email { get; } = new();
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
@@ -94,6 +96,8 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
 
         builder.UseSetting("Owner:Email", OwnerEmail);
         builder.UseSetting("Owner:Password", OwnerPassword);
+        builder.UseSetting("Admin:Email", AdminEmail);
+        builder.UseSetting("Admin:Password", AdminPassword);
         builder.ConfigureTestServices(services =>
         {
             if (!demo)
@@ -110,10 +114,27 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
         BaseAddress = new Uri("https://localhost/"),
     });
 
+    /// <summary>Looks at the database as the owner of its tables, which sees every business.</summary>
     public async Task<T> QueryAsync<T>(Func<BookingDbContext, Task<T>> query)
     {
-        await using var scope = Services.CreateAsyncScope();
-        return await query(scope.ServiceProvider.GetRequiredService<BookingDbContext>());
+        _ = Services; // Starts the app, which sets the database up.
+        await using var db = new BookingDbContext(
+            new DbContextOptionsBuilder<BookingDbContext>().UseNpgsql(Database).Options);
+        return await query(db);
+    }
+
+    /// <summary>The first business, which is there from the start. Its name comes from settings.</summary>
+    public const string Shop = "your-shop";
+    public const string Home = "/b/" + Shop;
+
+    /// <summary>Services as a request about that business would get them.</summary>
+    public async Task<AsyncServiceScope> ScopeForAsync(string slug = Shop)
+    {
+        var scope = Services.CreateAsyncScope();
+        var business = await scope.ServiceProvider.GetRequiredService<BookingDbContext>()
+            .Businesses.AsNoTracking().SingleAsync(b => b.Slug == slug);
+        scope.ServiceProvider.GetRequiredService<Tenant>().Use(business);
+        return scope;
     }
 
     /// <summary>The home page showing the day and service a slot belongs to, which is where it would be offered.</summary>
@@ -121,7 +142,7 @@ public class BookingApp(Postgres postgres, int attemptsPerTenMinutes = 1000, int
     {
         var slot = await QueryAsync(db => db.Slots.SingleAsync(s => s.Id == slotId));
         var day = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(slot.StartsAt, "America/Los_Angeles");
-        return await Browser().GetStringAsync($"/?service={slot.ServiceId}&day={day:yyyy-MM-dd}");
+        return await Browser().GetStringAsync($"{Home}?service={slot.ServiceId}&day={day:yyyy-MM-dd}");
     }
 
     /// <summary>How the home page offers a time.</summary>
@@ -160,5 +181,5 @@ public static class Forms
 
     public static Task<HttpResponseMessage> BookAsync(
         this HttpClient client, int slotId, string email, string name = "Sam") =>
-        client.SubmitAsync($"Bookings/New/{slotId}", ("Input.Name", name), ("Input.Email", email));
+        client.SubmitAsync($"b/your-shop/Bookings/New/{slotId}", ("Input.Name", name), ("Input.Email", email));
 }

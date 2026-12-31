@@ -13,7 +13,7 @@
 {
     <p class="muted">Nothing here yet.</p>
 }
-@foreach (var day in Model.Appointments.GroupBy(a => ShopTime.Day(a.Slot, Model.Options)))
+@foreach (var day in Model.Appointments.GroupBy(a => ShopTime.Day(a.Slot, Model.Business)))
 {
     <h2>@(day.Key == Model.Today ? "Today, " : "")@day.Key.ToString("ddd MMM d", CultureInfo.InvariantCulture)@(day.Key.Year == Model.Today.Year ? "" : $", {day.Key.Year}")</h2>
     <ul class="rows">
@@ -22,7 +22,7 @@
             var unmarked = a.Status == AppointmentStatus.Confirmed && a.Attended is null;
             <li class="@(unmarked ? "unmarked" : null)">
                 <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
-                    <strong>@ShopTime.Clock(a.Slot, Model.Options)</strong>
+                    <strong>@ShopTime.Clock(a.Slot, Model.Business)</strong>
                     <span><b>@a.CustomerName</b><small>@a.Slot.Service.Name@(Model.ShowNames ? $" · {a.Slot.Staff.Name}" : "")</small></span>
                     @if (a.Status == AppointmentStatus.Cancelled)
                     {

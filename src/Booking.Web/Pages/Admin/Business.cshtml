@@ -1,0 +1,76 @@
+@page "{id:int}"
+@using System.Globalization
+@using Booking.Web.Admin
+@model Booking.Web.Pages.Admin.BusinessModel
+@{
+    var business = Model.Summary.Business;
+    var status = Model.Summary.Status;
+    var owned = status is BusinessStatus.Active or BusinessStatus.Paused;
+    ViewData["Title"] = business.Name;
+    ViewData["Tab"] = "businesses";
+}
+@if (Model.Link is not null)
+{
+    <partial name="_Invite" model="Model.Link" />
+    return;
+}
+<p><a asp-page="/Admin/Index">‹ Businesses</a></p>
+<h1>@business.Name</h1>
+@if (Model.Message is not null)
+{
+    <p role="status" class="card">@Model.Message</p>
+}
+<div class="card">
+    <div class="line"><b>Status</b><partial name="_Status" model="status" /></div>
+    <p class="muted">/b/@business.Slug</p>
+    <p class="muted">@(owned ? "Owner" : "Invited"): @(Model.Summary.OwnerEmail ?? "nobody")</p>
+    <p class="muted">Time zone: @business.TimeZone</p>
+</div>
+<a class="button" asp-page="/Admin/Settings" asp-route-id="@business.Id">View owner’s settings</a>
+@if (owned)
+{
+    <h2>Owner can’t sign in?</h2>
+    <p class="muted">A new invite replaces their password and two-factor once they use it.</p>
+    <form method="post" asp-page-handler="Invite" class="stack">
+        <label for="code">Code from your authenticator app</label>
+        <input name="code" id="code" inputmode="numeric" autocomplete="one-time-code" required />
+        <button type="submit" class="button">Make a new invite link</button>
+    </form>
+    <h2>@(business.Paused ? "Paused" : "Pause")</h2>
+    <p class="muted">No new bookings. Existing ones can still be cancelled.</p>
+    <form method="post" asp-page-handler="Pause">
+        <input type="hidden" name="paused" value="@(business.Paused ? "false" : "true")" />
+        <button type="submit" class="button">@(business.Paused ? "Resume this business" : "Pause this business")</button>
+    </form>
+    <div class="actions"><a class="button danger" asp-page="/Admin/Remove" asp-route-id="@business.Id">Remove owner</a></div>
+}
+else
+{
+    @if (Model.Summary.Removed is { } removed)
+    {
+        <p class="muted">@removed.Email was removed. Restore them, or give the business to someone else.</p>
+        <form method="post" asp-page-handler="Restore" class="stack">
+            <label for="restore-code">Code from your authenticator app</label>
+            <input name="code" id="restore-code" inputmode="numeric" autocomplete="one-time-code" required />
+            <button type="submit" class="button">Restore @removed.Email</button>
+        </form>
+    }
+    <h2>Invite an owner</h2>
+    <form method="post" asp-page-handler="Invite" class="stack">
+        <label for="email">Owner’s email</label>
+        <input name="email" id="email" type="email" value="@Model.Summary.OwnerEmail" maxlength="254" autocomplete="off" required />
+        <label for="invite-code">Your authenticator code</label>
+        <input name="code" id="invite-code" inputmode="numeric" autocomplete="one-time-code" required />
+        <button type="submit" class="button primary">Get invite link</button>
+    </form>
+}
+@if (Model.History.Count > 0)
+{
+    <h2>History</h2>
+    <ul class="history muted">
+        @foreach (var entry in Model.History)
+        {
+            <li>@entry.At.ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture) UTC · @entry.Who · @entry.Action</li>
+        }
+    </ul>
+}

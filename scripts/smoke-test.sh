@@ -67,11 +67,17 @@ start() {
 
 # Books the first open time, which writes to the database and uses the stored keys.
 book() {
-  local before slot token id
+  local before slot token id shop=
+  # A version with one business per address has its shop under /b/. One from before has it at the root.
+  if request -f -o "$work/shop" "$url/b/your-shop" 2>/dev/null; then
+    shop=/b/your-shop
+  else
+    cp "$work/home" "$work/shop"
+  fi
   before=$(count Appointments)
-  slot=$(grep -o 'name="slot" value="[0-9]*"' "$work/home" | head -1 | grep -o '[0-9]*' || true)
-  [ -n "$slot" ] || fail "no open time on the home page"
-  request -f -D "$work/headers" -o "$work/form" "$url/Bookings/New/$slot"
+  slot=$(grep -o 'name="slot" value="[0-9]*"' "$work/shop" | head -1 | grep -o '[0-9]*' || true)
+  [ -n "$slot" ] || fail "no open time on the shop's page"
+  request -f -D "$work/headers" -o "$work/form" "$url$shop/Bookings/New/$slot"
   token=$(grep -o 'name="__RequestVerificationToken" type="hidden" value="[^"]*"' "$work/form" | sed 's/.*value="//;s/"$//')
   id=$(grep -o 'name="Input.SubmissionId" value="[^"]*"' "$work/form" | sed 's/.*value="//;s/"$//' || true)
   [ -n "$id" ] || id=$(grep -o '<input[^>]*Input_SubmissionId[^>]*>' "$work/form" | grep -o 'value="[^"]*"' | sed 's/value="//;s/"$//')
@@ -81,7 +87,7 @@ book() {
     --data-urlencode "Input.SubmissionId=$id" \
     --data-urlencode "Input.Name=Smoke Test" \
     --data-urlencode "Input.Email=smoke@example.com" \
-    "$url/Bookings/New/$slot"
+    "$url$shop/Bookings/New/$slot"
   [ "$(count Appointments)" -eq $((before + 1)) ] || fail "the booking was not saved"
 }
 
@@ -107,6 +113,11 @@ request -f -o /dev/null "$url$style"
 request -D "$work/headers" -o /dev/null "$url/"
 grep -qi '^strict-transport-security:' "$work/headers" || fail "no HSTS header, so the app doesn't see https"
 [ "$(request -o /dev/null -w '%{http_code}' "$url/Owner")" = 302 ] || fail "the owner pages did not ask for sign-in"
+[ "$(request -o /dev/null -w '%{http_code}' "$url/Admin")" = 302 ] || fail "the admin pages did not ask for sign-in"
+request -f -o /dev/null "$url/b/your-shop" || fail "the shop has no page of its own"
 book
+# Requests have to be served by the restricted role, which row-level security applies to.
+[ "$(docker exec "$run-db" psql -U postgres -tAc "select count(*) > 0 from pg_stat_activity where usename='booking_app'")" = t ] ||
+  fail "the app is not using its restricted database role"
 
 echo "OK: started in 256 MB, served pages and saved a booking"

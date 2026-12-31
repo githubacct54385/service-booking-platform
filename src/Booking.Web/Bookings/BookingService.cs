@@ -19,6 +19,7 @@ public class BookingService(
     IEmailSender email,
     IOptions<BookingOptions> options,
     StaffService staff,
+    Tenant tenant,
     TimeProvider clock,
     ILogger<BookingService> logger)
 {
@@ -27,6 +28,11 @@ public class BookingService(
     public Task<List<Slot>> OpenSlotsAsync()
     {
         var now = clock.GetUtcNow();
+        if (tenant.Current.Paused)
+        {
+            return Task.FromResult(new List<Slot>());
+        }
+
         return db.Slots
             .Include(s => s.Service)
             .Include(s => s.Staff)
@@ -49,9 +55,9 @@ public class BookingService(
                 (a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > now)))
             .Select(a => new { a.Slot.StaffId, a.Slot.StartsAt })
             .ToListAsync();
-        var load = taken.CountBy(a => (a.StaffId, ShopTime.Of(a.StartsAt, _options).Date)).ToDictionary();
+        var load = taken.CountBy(a => (a.StaffId, ShopTime.Of(a.StartsAt, tenant.Current).Date)).ToDictionary();
         return [.. open.GroupBy(s => s.StartsAt)
-            .Select(g => g.OrderBy(s => load.GetValueOrDefault((s.StaffId, ShopTime.Of(s, _options).Date)))
+            .Select(g => g.OrderBy(s => load.GetValueOrDefault((s.StaffId, ShopTime.Of(s, tenant.Current).Date)))
                 .ThenBy(s => s.StaffId).First())
             .OrderBy(s => s.StartsAt)];
     }
@@ -96,7 +102,7 @@ public class BookingService(
         var now = clock.GetUtcNow();
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        if (!await db.LockOpenSlotAsync(slotId, now))
+        if (tenant.Current.Paused || !await db.LockOpenSlotAsync(slotId, now))
         {
             return HoldResult.SlotUnavailable;
         }
@@ -141,7 +147,7 @@ public class BookingService(
             return HoldResult.SlotUnavailable;
         }
 
-        var link = new Uri(_options.PublicUrl, $"Bookings/Confirm/{token}");
+        var link = tenant.Current.Link(_options, $"Bookings/Confirm/{token}");
         try
         {
             // The customer's name is left out so the form can't be used to send chosen text to strangers.
@@ -172,12 +178,18 @@ public class BookingService(
     }
 
     public bool CanConfirm(Appointment a) =>
+        !tenant.Current.Paused &&
         a.Status == AppointmentStatus.Pending && a.HoldExpiresAt > clock.GetUtcNow() && a.Slot.StartsAt > clock.GetUtcNow();
 
     public async Task<bool> ConfirmAsync(string token)
     {
         var hash = LinkToken.Hash(token);
         var now = clock.GetUtcNow();
+        if (tenant.Current.Paused)
+        {
+            return false;
+        }
+
         // A single conditional update, so an expiry happening at the same moment can't be overwritten.
         var updated = await db.Appointments
             .Where(a => a.TokenHash == hash && a.Status == AppointmentStatus.Pending
@@ -201,8 +213,8 @@ public class BookingService(
         await db.SaveChangesAsync();
 
         await email.TrySendAsync(logger, appointment.CustomerEmail, "You're booked",
-            $"{ShopTime.Describe(appointment.Slot, _options, await staff.HasTeamAsync())}\n\n" +
-            $"Cancel or reschedule here:\n\n{new Uri(_options.PublicUrl, $"Bookings/Manage/{token}")}");
+            $"{ShopTime.Describe(appointment.Slot, tenant.Current, await staff.HasTeamAsync())}\n\n" +
+            $"Cancel or reschedule here:\n\n{tenant.Current.Link(_options, $"Bookings/Manage/{token}")}");
         return true;
     }
 }

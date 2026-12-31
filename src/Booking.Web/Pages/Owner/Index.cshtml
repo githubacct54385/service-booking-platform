@@ -5,6 +5,15 @@
 @{ ViewData["Title"] = "Appointments"; ViewData["Tab"] = "appointments"; }
 <h1 id="appointments">Appointments</h1>
 <partial name="_Segments" model="false" />
+<div class="card share">
+    <div><b>Your booking link</b><small class="link">@Model.BookingLink.Replace("https://", "")</small></div>
+    <button type="button" class="button small" data-copy="@Model.BookingLink" hidden>Copy</button>
+    <a class="button small" href="/b/@Model.Business.Slug">Open</a>
+</div>
+@if (Model.Business.Paused)
+{
+    <p role="status" class="card">Your business is paused, so customers can't book new times. Ask your admin.</p>
+}
 @if (Model.Barbers is not null)
 {
     <partial name="_Staff" model="Model.Barbers" />
@@ -39,7 +48,7 @@ else
                 @if (row.Appointment is { } a)
                 {
                     <a class="row" asp-page="/Owner/Appointment" asp-route-id="@a.Id">
-                        <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
+                        <strong>@ShopTime.Clock(row.Slot, Model.Business)</strong>
                         <span>
                             <b>@a.CustomerName</b>
                             <small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "") · @a.CustomerEmail</small>
@@ -61,7 +70,7 @@ else
                 else
                 {
                     <div class="row">
-                        <strong>@ShopTime.Clock(row.Slot, Model.Options)</strong>
+                        <strong>@ShopTime.Clock(row.Slot, Model.Business)</strong>
                         <span><b>Open</b><small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "")</small></span>
                         <small>Free</small>
                     </div>

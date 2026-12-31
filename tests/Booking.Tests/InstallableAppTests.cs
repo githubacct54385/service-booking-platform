@@ -11,10 +11,11 @@ public class InstallableAppTests(Postgres postgres)
         using var app = new BookingApp(postgres);
         var client = app.Browser();
 
-        using var manifest = JsonDocument.Parse(await client.GetStringAsync("manifest.webmanifest"));
+        using var manifest = JsonDocument.Parse(await client.GetStringAsync("b/your-shop/manifest.webmanifest"));
 
         var root = manifest.RootElement;
         Assert.Equal("Your Shop", root.GetProperty("name").GetString());
+        Assert.Equal("/b/your-shop", root.GetProperty("start_url").GetString());
         Assert.Equal("standalone", root.GetProperty("display").GetString());
         foreach (var icon in root.GetProperty("icons").EnumerateArray())
         {
@@ -24,8 +25,10 @@ public class InstallableAppTests(Postgres postgres)
 
     [Theory]
     [InlineData("")]
+    [InlineData("b/your-shop")]
+    [InlineData("invite/unknown")]
     [InlineData("Account/SignIn")]
-    [InlineData("Bookings/Confirm/unknown")]
+    [InlineData("b/your-shop/Bookings/Confirm/unknown")]
     public async Task Pages_have_nothing_inline_that_the_security_policy_would_block(string url)
     {
         using var app = new BookingApp(postgres);
@@ -49,16 +52,16 @@ public class InstallableAppTests(Postgres postgres)
             new() { ExecutablePath = Environment.GetEnvironmentVariable("E2E_BROWSER_PATH") });
         var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
-        await page.GotoAsync(app.PublicUrl);
+        await page.GotoAsync(app.PublicUrl + "b/your-shop");
         // Fails here, rather than waiting for ever, if the worker never installs.
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
         await page.ReloadAsync();
-        await page.GotoAsync(app.PublicUrl + "Bookings/Manage/some-secret-token");
+        await page.GotoAsync(app.PublicUrl + "b/your-shop/Bookings/Manage/some-secret-token");
 
         var stored = await page.EvaluateAsync<string[]>(
             "async () => (await Promise.all((await caches.keys()).map(async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)))).flat()");
         await context.SetOfflineAsync(true);
-        await page.GotoAsync(app.PublicUrl);
+        await page.GotoAsync(app.PublicUrl + "b/your-shop");
 
         Assert.All(stored, path => Assert.Matches(@"^/(offline\.html|css/|fonts/|icons/)", path));
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "You're offline" })).ToBeVisibleAsync();

@@ -5,7 +5,7 @@ namespace Booking.Tests;
 public class CustomerChangeTests(Postgres postgres)
 {
     private static string Manage(string token, string? handler = null) =>
-        $"Bookings/Manage/{token}" + (handler is null ? "" : $"?handler={handler}");
+        $"b/your-shop/Bookings/Manage/{token}" + (handler is null ? "" : $"?handler={handler}");
 
     /// <summary>Submits a form on the manage page, which lives at the page's own address.</summary>
     private static async Task<string> PostAsync(HttpClient client, string token, string handler, params (string, string)[] fields)
@@ -23,7 +23,7 @@ public class CustomerChangeTests(Postgres postgres)
         var mail = app.Email.Sent.Last();
 
         Assert.Equal("You're booked", mail.Subject);
-        Assert.EndsWith($"/Bookings/Manage/{token}", mail.Link);
+        Assert.EndsWith($"/b/your-shop/Bookings/Manage/{token}", mail.Link);
     }
 
     [Fact]

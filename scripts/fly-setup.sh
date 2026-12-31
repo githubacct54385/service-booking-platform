@@ -29,22 +29,6 @@ echo "If it is new, this deploys $(git rev-parse --abbrev-ref HEAD) at $(git rev
 [ "$env" != prod ] || echo "Releases from $repo will deploy here, after your approval."
 confirm "Continue?" || exit 0
 
-ask_password() {
-  local first second
-  while true; do
-    read -rsp "  Owner password: " first; echo >&2
-    if [[ ${#first} -lt 12 || ! $first =~ [A-Z] || ! $first =~ [a-z] || ! $first =~ [0-9] ||
-          ! $first =~ [^A-Za-z0-9] || $first == *"'"* ]]; then
-      echo "  Use 12 or more characters with upper case, lower case, a digit and a symbol (not ')." >&2
-      continue
-    fi
-    read -rsp "  Again: " second; echo >&2
-    [ "$first" = "$second" ] && break
-    echo "  They differ. Try again." >&2
-  done
-  password=$first
-}
-
 # A new certificate, as one line of base64. It encrypts the sign-in keys kept in the database.
 new_certificate() {
   (
@@ -76,7 +60,7 @@ else
   [[ $db_password != *"'"* ]] || die "the database password has a ' in it. Run scripts/neon-reset-password.sh."
   ask email "Owner email${label:+ (not the one you use for prod)}"
   [[ $email == ?*@?* && $email != *[[:space:]\'\"#]* ]] || die "that is not an email address."
-  ask_password
+  ask_password "Owner password"
   ask shop "Shop name" "Your Shop$label"
   [[ $shop != *'"'* && $shop != *\\* ]] || die "the shop name can't contain a double quote or a backslash."
   ask timezone "Shop time zone" America/Los_Angeles

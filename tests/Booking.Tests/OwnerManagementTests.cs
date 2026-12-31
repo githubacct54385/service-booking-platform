@@ -32,7 +32,7 @@ public class OwnerManagementTests(Postgres postgres)
         var page = await PostAsync(owner.Client, "Owner/Schedule", "AddSlot", ("serviceId", $"{service}"), ("staffId", await OnlyStaffAsync(app)), ("startsAt", Free("10:00")));
 
         Assert.Contains("Time added.", page);
-        Assert.Contains("Hot towel shave", await app.Browser().GetStringAsync("/"));
+        Assert.Contains("Hot towel shave", await app.Browser().GetStringAsync(BookingApp.Home));
         Assert.Contains("Hot towel shave", await owner.Client.GetStringAsync("Owner/Schedule?view=services"));
     }
 
@@ -66,7 +66,7 @@ public class OwnerManagementTests(Postgres postgres)
         Assert.Contains("Time removed.", removed);
         Assert.DoesNotContain(BookingApp.Offer(open), await app.HomeForAsync(open));
         Assert.Equal(AppointmentStatus.Confirmed, (await app.AppointmentAsync(id)).Status);
-        Assert.Contains("no longer available", await app.Browser().GetStringAsync($"Bookings/New/{open}"));
+        Assert.Contains("no longer available", await app.Browser().GetStringAsync($"b/your-shop/Bookings/New/{open}"));
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public class OwnerManagementTests(Postgres postgres)
         Assert.StartsWith("Owner: Moved from", (await app.HistoryAsync(id)).Last());
         var mail = app.Email.Sent.Last();
         Assert.Equal("Your appointment has moved", mail.Subject);
-        Assert.Contains("Your appointment", await app.Browser().GetStringAsync($"Bookings/Manage/{mail.Token}"));
-        Assert.Contains("no longer works", await app.Browser().GetStringAsync($"Bookings/Manage/{oldToken}"));
+        Assert.Contains("Your appointment", await app.Browser().GetStringAsync($"b/your-shop/Bookings/Manage/{mail.Token}"));
+        Assert.Contains("no longer works", await app.Browser().GetStringAsync($"b/your-shop/Bookings/Manage/{oldToken}"));
     }
 
     [Fact]
@@ -140,10 +140,10 @@ public class OwnerManagementTests(Postgres postgres)
         var slot = await app.FirstSlotIdAsync();
         var service = await app.QueryAsync(db => db.Slots.Where(s => s.Id == slot).Select(s => s.ServiceId).SingleAsync());
         var customer = app.Browser();
-        var form = await customer.FillAsync($"Bookings/New/{slot}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
+        var form = await customer.FillAsync($"b/your-shop/Bookings/New/{slot}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
         await PostAsync(owner.Client, "Owner/Schedule", handler, ("id", $"{(handler == "Retire" ? service : slot)}"));
 
-        var page = await customer.PostAsync($"Bookings/New/{slot}", form).PageAsync();
+        var page = await customer.PostAsync($"b/your-shop/Bookings/New/{slot}", form).PageAsync();
 
         Assert.Contains("no longer available", page);
         Assert.Empty(app.Email.Sent);

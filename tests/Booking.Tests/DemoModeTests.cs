@@ -15,7 +15,7 @@ public class DemoModeTests(Postgres postgres)
         var page = await client.BookAsync(await app.FirstSlotIdAsync(), "sam@example.com").PageAsync();
 
         Assert.Contains("An email would be sent to sam@example.com", page);
-        var link = Regex.Match(page, "href=\"(https://localhost/Bookings/Confirm/[^\"]+)\"").Groups[1].Value;
+        var link = Regex.Match(page, "href=\"(https://localhost/b/your-shop/Bookings/Confirm/[^\"]+)\"").Groups[1].Value;
         var booked = await client.SubmitAsync(link).PageAsync();
         Assert.Contains("You're booked", booked);
         Assert.Contains("Cancel or reschedule", booked);
@@ -31,7 +31,7 @@ public class DemoModeTests(Postgres postgres)
         var page = await app.Browser().BookAsync(await app.FirstSlotIdAsync(), "sam@example.com").PageAsync();
 
         Assert.Contains("Check your email", page);
-        Assert.DoesNotContain("Bookings/Confirm/", page);
+        Assert.DoesNotContain("b/your-shop/Bookings/Confirm/", page);
         Assert.DoesNotContain(app.Email.Sent.Single().Token, page);
     }
 }

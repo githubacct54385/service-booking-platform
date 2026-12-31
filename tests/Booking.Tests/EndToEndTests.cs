@@ -27,7 +27,7 @@ public class EndToEndTests(Postgres postgres)
             new() { ExecutablePath = Environment.GetEnvironmentVariable("E2E_BROWSER_PATH") });
         var page = await browser.NewPageAsync();
 
-        await page.GotoAsync(app.PublicUrl);
+        await page.GotoAsync(app.PublicUrl + "b/your-shop");
         var first = page.Locator(".times label").First;
         var slot = await first.Locator("input").GetAttributeAsync("value");
         await first.ClickAsync();
@@ -41,7 +41,7 @@ public class EndToEndTests(Postgres postgres)
         await page.GetByRole(AriaRole.Button, new() { Name = "Confirm appointment" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "You're booked" })).ToBeVisibleAsync();
 
-        await page.GotoAsync(app.PublicUrl);
+        await page.GotoAsync(app.PublicUrl + "b/your-shop");
         await Assertions.Expect(page.Locator($"input[name=slot][value='{slot}']")).ToHaveCountAsync(0);
     }
 
@@ -78,7 +78,7 @@ public class EndToEndTests(Postgres postgres)
     /// <summary>Books and confirms through the browser, then opens the emailed manage link.</summary>
     private static async Task OpenNewBookingAsync(Site site)
     {
-        await site.GoAsync("");
+        await site.GoAsync("b/your-shop");
         // The furthest day, so the appointment is outside the notice period.
         await site.Page.Locator(".days a").Last.ClickAsync();
         await site.Page.Locator(".times label").First.ClickAsync();
@@ -180,7 +180,7 @@ public class EndToEndTests(Postgres postgres)
         await site.SeesAsync("Time added.");
 
         await site.ClickAsync("Sign out");
-        await site.SeesAsync("Owner sign-in");
+        await site.SeesAsync("Sign in");
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class EndToEndTests(Postgres postgres)
         await site.ClickAsync("Add time");
         await site.SeesAsync("Time added.");
 
-        await site.GoAsync("");
+        await site.GoAsync("b/your-shop");
         // Services are listed by name when adding a time, so his is the beard trim.
         await page.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("^Beard trim") }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Marcus", Exact = true }).ClickAsync();

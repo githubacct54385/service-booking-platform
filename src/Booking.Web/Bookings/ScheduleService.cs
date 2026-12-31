@@ -1,6 +1,5 @@
 using Booking.Web.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Booking.Web.Bookings;
@@ -15,7 +14,7 @@ public enum ScheduleResult
 }
 
 /// <summary>The owner's services and bookable times.</summary>
-public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> options, TimeProvider clock)
+public class ScheduleService(BookingDbContext db, Tenant tenant, TimeProvider clock)
 {
     public const string NoOverlappingSlots = "EX_Slots_NoOverlap";
 
@@ -47,7 +46,7 @@ public class ScheduleService(BookingDbContext db, IOptions<BookingOptions> optio
     public async Task<ScheduleResult> AddSlotAsync(int serviceId, int staffId, DateTime shopTime)
     {
         var service = await db.Services.SingleOrDefaultAsync(s => s.Id == serviceId && !s.Retired);
-        var zone = ShopTime.Zone(options.Value);
+        var zone = ShopTime.Zone(tenant.Current);
         var local = DateTime.SpecifyKind(shopTime, DateTimeKind.Unspecified);
         // Times skipped or repeated by a clock change don't name one moment.
         if (service is null || !await db.Staff.AnyAsync(s => s.Id == staffId && !s.Removed) ||

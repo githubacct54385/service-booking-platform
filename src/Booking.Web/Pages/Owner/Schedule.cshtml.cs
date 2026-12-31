@@ -3,16 +3,15 @@ using Booking.Web.Data;
 using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 
 namespace Booking.Web.Pages.Owner;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class ScheduleModel(
     ScheduleService schedule, AppointmentService appointments, StaffService staff,
-    IOptions<BookingOptions> options) : PageModel
+    Tenant tenant) : PageModel
 {
-    public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
     public List<Service> Services { get; private set; } = [];
     public List<Slot> Slots { get; private set; } = [];
     public IReadOnlyList<Staff> Barbers { get; private set; } = [];
@@ -104,8 +103,8 @@ public class ScheduleModel(
         ShowNames = await staff.ShowNamesAsync();
         Services = await schedule.ServicesAsync();
         var upcoming = await schedule.UpcomingSlotsAsync();
-        Days = DayPicker.For(upcoming.Select(s => ShopTime.Day(s, options.Value)), Day);
-        Slots = [.. upcoming.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
+        Days = DayPicker.For(upcoming.Select(s => ShopTime.Day(s, tenant.Current)), Day);
+        Slots = [.. upcoming.Where(s => ShopTime.Day(s, tenant.Current) == Days.Selected)];
         Booked = [.. (await appointments.UpcomingAsync()).Select(a => a.SlotId)];
     }
 }

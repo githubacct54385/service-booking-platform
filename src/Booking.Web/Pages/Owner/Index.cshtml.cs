@@ -11,11 +11,12 @@ namespace Booking.Web.Pages.Owner;
 public class IndexModel(
     AppointmentService service, ScheduleService schedule, PaymentService payments,
     StaffService staff,
-    IOptions<BookingOptions> options) : PageModel
+    Tenant tenant, IOptions<BookingOptions> options) : PageModel
 {
     public record Row(Slot Slot, Appointment? Appointment);
 
-    public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
+    public string BookingLink => tenant.Current.Link(options.Value, "").ToString();
     public DayPicker Days { get; private set; } = new([], null);
     public List<Row> Rows { get; private set; } = [];
     public List<Appointment> RefundsDue { get; private set; } = [];
@@ -43,7 +44,7 @@ public class IndexModel(
             }
         }
 
-        DateOnly DayOf(Slot slot) => ShopTime.Day(slot, options.Value);
+        DateOnly DayOf(Slot slot) => ShopTime.Day(slot, tenant.Current);
         var booked = appointments.Select(a => DayOf(a.Slot)).ToHashSet();
         // Opens on the first day that has someone coming, so a booking is never a tap away unseen.
         Days = DayPicker.For(rows.Select(r => DayOf(r.Slot)), day, booked.Count > 0 ? booked.Min() : null) with

@@ -3,19 +3,19 @@ using Booking.Web.Data;
 using Booking.Web.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 
 namespace Booking.Web.Pages.Bookings;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class ManageModel(AppointmentService appointments, PaymentService payments,
-    BookingService bookings, StaffService staff, IOptions<BookingOptions> options) : PageModel
+    BookingService bookings, StaffService staff, Tenant tenant) : PageModel
 {
     public Appointment? Appointment { get; private set; }
     public List<Slot> Alternatives { get; private set; } = [];
     public bool CanChange { get; private set; }
+    /// <summary>A paused business lets people cancel, but takes no new times.</summary>
+    public bool CanMove { get; private set; }
     public string? Message { get; private set; }
-    public BookingOptions Options => options.Value;
     public PayCard? Pay { get; private set; }
     public DayPicker? Days { get; private set; }
     public List<Slot> Times { get; private set; } = [];
@@ -70,7 +70,8 @@ public class ManageModel(AppointmentService appointments, PaymentService payment
         Appointment = appointment;
         Pay = await payments.CardAsync(appointment);
         CanChange = appointments.CustomerCanChange(appointment);
-        if (CanChange)
+        CanMove = CanChange && !tenant.Current.Paused;
+        if (CanMove)
         {
             Alternatives = await appointments.AlternativesAsync(appointment);
             var offered = Alternatives;
@@ -82,8 +83,8 @@ public class ManageModel(AppointmentService appointments, PaymentService payment
                     : [.. offered.Where(s => s.StaffId == Barbers.Selected)];
             }
 
-            Days = DayPicker.For(offered.Select(s => ShopTime.Day(s, options.Value)), Day);
-            Times = [.. offered.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
+            Days = DayPicker.For(offered.Select(s => ShopTime.Day(s, tenant.Current)), Day);
+            Times = [.. offered.Where(s => ShopTime.Day(s, tenant.Current) == Days.Selected)];
         }
     }
 }

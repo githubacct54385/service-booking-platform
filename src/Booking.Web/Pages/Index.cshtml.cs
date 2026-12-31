@@ -2,11 +2,10 @@ using Booking.Web.Bookings;
 using Booking.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 
 namespace Booking.Web.Pages;
 
-public class IndexModel(BookingService bookings, StaffService staff, IOptions<BookingOptions> options) : PageModel
+public class IndexModel(BookingService bookings, StaffService staff, Tenant tenant) : PageModel
 {
     public record ServiceChoice(Service Service, DateTime Next);
 
@@ -16,7 +15,7 @@ public class IndexModel(BookingService bookings, StaffService staff, IOptions<Bo
     public List<Slot> Times { get; private set; } = [];
     /// <summary>Null when there is only one person, so nothing to choose.</summary>
     public StaffPicker? Barbers { get; private set; }
-    public BookingOptions Options => options.Value;
+    public Business Business => tenant.Current;
 
     /// <param name="slot">The time picked in the form, which is sent on to the details page.</param>
     /// <param name="any">Set when the customer didn't choose who.</param>
@@ -24,12 +23,12 @@ public class IndexModel(BookingService bookings, StaffService staff, IOptions<Bo
     {
         if (slot is not null)
         {
-            return RedirectToPage("/Bookings/New", new { slotId = slot, any = any ? "true" : null });
+            return RedirectToPage("/Bookings/New", new { shop = tenant.Current.Slug, slotId = slot, any = any ? "true" : null });
         }
 
         var open = await bookings.OpenSlotsAsync();
         Services = [.. open.GroupBy(s => s.ServiceId)
-            .Select(g => new ServiceChoice(g.First().Service, ShopTime.Of(g.First(), options.Value)))
+            .Select(g => new ServiceChoice(g.First().Service, ShopTime.Of(g.First(), tenant.Current)))
             .OrderBy(c => c.Service.Id)];
         Selected = (Services.FirstOrDefault(c => c.Service.Id == service) ?? Services.FirstOrDefault())?.Service;
         var mine = open.Where(s => s.ServiceId == Selected?.Id).ToList();
@@ -41,8 +40,8 @@ public class IndexModel(BookingService bookings, StaffService staff, IOptions<Bo
                 : [.. mine.Where(s => s.StaffId == Barbers.Selected)];
         }
 
-        Days = DayPicker.For(mine.Select(s => ShopTime.Day(s, options.Value)), day);
-        Times = [.. mine.Where(s => ShopTime.Day(s, options.Value) == Days.Selected)];
+        Days = DayPicker.For(mine.Select(s => ShopTime.Day(s, tenant.Current)), day);
+        Times = [.. mine.Where(s => ShopTime.Day(s, tenant.Current) == Days.Selected)];
         return Page();
     }
 }

@@ -6,6 +6,23 @@ die() { echo "error: $*" >&2; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
 confirm() { local answer; read -rp "$1 [y/N] " answer || return 1; [[ $answer == [yY]* ]]; }
 
+# Sets $password, typed twice and not shown. It has to meet the app's rules.
+ask_password() {
+  local first second
+  while true; do
+    read -rsp "  $1: " first; echo >&2
+    if [[ ${#first} -lt 12 || ! $first =~ [A-Z] || ! $first =~ [a-z] || ! $first =~ [0-9] ||
+          ! $first =~ [^A-Za-z0-9] || $first == *"'"* ]]; then
+      echo "  Use 12 or more characters with upper case, lower case, a digit and a symbol (not ')." >&2
+      continue
+    fi
+    read -rsp "  Again: " second; echo >&2
+    [ "$first" = "$second" ] && break
+    echo "  They differ. Try again." >&2
+  done
+  password=$first
+}
+
 # For things that can't be undone: the name has to be typed out.
 confirm_name() {
   local answer

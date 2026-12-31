@@ -39,7 +39,7 @@ public class HostingTests(Postgres postgres)
     private static async Task<HttpStatusCode> BookFromAsync(
         HttpClient client, int slot, HttpContent form, string address)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, $"Bookings/New/{slot}") { Content = form };
+        var request = new HttpRequestMessage(HttpMethod.Post, $"b/your-shop/Bookings/New/{slot}") { Content = form };
         request.Headers.Add(Header, address);
         return (await client.SendAsync(request)).StatusCode;
     }
@@ -57,7 +57,7 @@ public class HostingTests(Postgres postgres)
         var slot = await app.FirstSlotIdAsync();
         // Both forms are loaded first, because the form is gone once the time is taken.
         Task<FormUrlEncodedContent> FormAsync() =>
-            client.FillAsync($"Bookings/New/{slot}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
+            client.FillAsync($"b/your-shop/Bookings/New/{slot}", ("Input.Name", "Sam"), ("Input.Email", "sam@example.com"));
         var (mine, theirs) = (await FormAsync(), await FormAsync());
         await BookFromAsync(client, slot, mine, "203.0.113.1");
 

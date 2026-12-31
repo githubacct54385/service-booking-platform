@@ -1,0 +1,45 @@
+@page "{id:int}"
+@using Booking.Web.Payments
+@model Booking.Web.Pages.Admin.SettingsModel
+@{ ViewData["Title"] = "Owner’s settings"; ViewData["Tab"] = "businesses"; }
+<p><a asp-page="/Admin/Business" asp-route-id="@Model.Business.Id">‹ @Model.Business.Name</a></p>
+<h1>Owner’s settings</h1>
+<p><em class="tag wait">View only</em> <span class="muted">Ask the owner to make changes.</span></p>
+<h2>Services</h2>
+<dl class="card pairs">
+    @foreach (var service in Model.View.Services)
+    {
+        <dt>@service.Name</dt>
+        <dd>@service.DurationMinutes min@(service.Price is { } price ? $" · {Money.Format(price)}" : "")</dd>
+    }
+    @if (Model.View.Services.Count == 0)
+    {
+        <dt>None yet</dt>
+        <dd></dd>
+    }
+</dl>
+<h2>Staff</h2>
+<dl class="card pairs">
+    @foreach (var person in Model.View.Staff)
+    {
+        <dt>@person.Name</dt>
+        <dd>Active</dd>
+    }
+</dl>
+<h2>Times</h2>
+<dl class="card pairs">
+    <dt>Listed, next 14 days</dt>
+    <dd>@Model.View.Times</dd>
+    <dt>Next</dt>
+    <dd>@(Model.View.NextTime is { } next ? ShopTime.Format(next, Model.Business) : "None")</dd>
+</dl>
+<h2>Account and payments</h2>
+<dl class="card pairs">
+    <dt>Two-factor</dt>
+    <dd>@(Model.View.TwoFactor switch { true => "On", false => "Not set up", _ => "No owner" })</dd>
+    <dt>Venmo</dt>
+    <dd>@(Model.View.Venmo is { } name ? "@" + name : "Off")</dd>
+    <dt>Time zone</dt>
+    <dd>@Model.Business.TimeZone</dd>
+</dl>
+<p class="muted">Bookings and customer details are never shown to admins.</p>
