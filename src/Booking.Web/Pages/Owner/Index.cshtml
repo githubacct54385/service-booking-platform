@@ -33,6 +33,10 @@
         }
     </ul>
 }
+@if (!Model.Business.Paused)
+{
+    <a class="button primary" asp-page="/Owner/Book">+ New booking</a>
+}
 @if (Model.Days.Selected is not { } day)
 {
     <p class="muted">No upcoming times. Add some under Times.</p>
@@ -51,7 +55,7 @@ else
                         <strong>@ShopTime.Clock(row.Slot, Model.Business)</strong>
                         <span>
                             <b>@a.CustomerName</b>
-                            <small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "") · @a.CustomerEmail</small>
+                            <small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "")@(a.CustomerName == a.CustomerEmail ? "" : $" · {a.CustomerEmail}")</small>
                             @if (Model.NoShows[a.CustomerEmail].Count() is > 0 and var missed)
                             {
                                 <small class="bad">@missed @(missed == 1 ? "no-show" : "no-shows") before</small>
@@ -72,7 +76,14 @@ else
                     <div class="row">
                         <strong>@ShopTime.Clock(row.Slot, Model.Business)</strong>
                         <span><b>Open</b><small>@row.Slot.Service.Name@(Model.ShowNames ? $" · {row.Slot.Staff.Name}" : "")</small></span>
-                        <small>Free</small>
+                        @if (Model.Business.Paused || row.Slot.Service.Retired)
+                        {
+                            <small>Free</small>
+                        }
+                        else
+                        {
+                            <a class="button small book-free" asp-page="/Owner/Book" asp-route-service="@row.Slot.ServiceId" asp-route-barber="@row.Slot.StaffId" asp-route-day="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-slot="@row.Slot.Id">Book</a>
+                        }
                     </div>
                 }
             </li>

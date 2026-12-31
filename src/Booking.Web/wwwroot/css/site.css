@@ -105,6 +105,16 @@ code { font-size: 15px; overflow-wrap: anywhere; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .quick { display: none; }
 
+/* The owner books someone: a time field appears under "Other time". */
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; }
+.times .other span { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+.times .other input:checked + span { color: var(--on-accent); }
+.typed { display: none; }
+.book:has(.other input:checked) .typed { display: flex; }
+.who { display: grid; gap: 12px; }
+.warn { border-color: var(--accent); }
+.button.book-free { border-color: var(--accent); color: var(--accent); }
+
 /* Owner: tabs along the bottom of a phone, down the side of anything wider. */
 .tabs { position: fixed; z-index: 1; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
 .tabs a { display: flex; align-items: center; justify-content: center; min-height: 60px; color: var(--mute); font-size: 12px; font-weight: 600; text-decoration: none; }
@@ -115,6 +125,7 @@ code { font-size: 15px; overflow-wrap: anywhere; }
 @media (min-width: 700px) {
     .times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main { padding-top: 28px; }
+    .who { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .actions { position: static; margin-top: 8px; }
     /* With room to spare, mark attendance straight from the list. */
     .rows li.unmarked { display: flex; align-items: center; gap: 8px; }

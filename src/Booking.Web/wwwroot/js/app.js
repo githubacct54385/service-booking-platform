@@ -14,6 +14,21 @@ document.addEventListener("change", event => {
     }
 });
 
+// The same for a time the owner types.
+document.addEventListener("input", event => {
+    const form = event.target.form;
+    const other = form?.querySelector("[data-pick-typed]");
+    const button = form?.querySelector("[data-label]");
+    if (!other?.checked || !button || (event.target !== other && event.target.type !== "time")) {
+        return;
+    }
+
+    const [hour, minute] = form.querySelector("input[type=time]").value.split(":");
+    button.textContent = minute
+        ? `${button.dataset.label} ${other.dataset.pickTyped} ${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`
+        : "Book";
+});
+
 // Offer to install: Android and desktop browsers give us a prompt, iPhone only instructions.
 const buttons = document.querySelectorAll("[data-install]");
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;

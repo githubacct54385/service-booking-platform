@@ -1,0 +1,144 @@
+@page
+@using System.Globalization
+@model Booking.Web.Pages.Owner.BookModel
+@{
+    ViewData["Title"] = Model.Booked is null ? "New booking" : "Booked";
+    ViewData["Tab"] = "appointments";
+    var picked = Model.Days.Selected!.Value;
+    var day = picked.ToString("ddd", CultureInfo.InvariantCulture);
+    var chosen = Model.Open.FirstOrDefault(s => s.Id.ToString(CultureInfo.InvariantCulture) == Model.Input.Time);
+    var label = chosen is not null ? $"Book · {day} {ShopTime.Clock(chosen, Model.Business)}"
+        : Model.Input.Time == Booking.Web.Pages.Owner.BookModel.Other &&
+            TimeOnly.TryParse(Model.Input.StartsAt, CultureInfo.InvariantCulture, out var typed)
+            ? $"Book · {day} {typed.ToString("h:mm tt", CultureInfo.InvariantCulture)}"
+            : "Book";
+    string Choose(int service, int barber) => QueryString.Create(new Dictionary<string, string?>
+    {
+        ["service"] = service.ToString(CultureInfo.InvariantCulture),
+        ["barber"] = barber.ToString(CultureInfo.InvariantCulture),
+        ["day"] = picked.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+    }).Value!;
+}
+@if (Model.Booked is { } booked)
+{
+    <div class="notice">
+        <p class="mark" aria-hidden="true">✓</p>
+        <h1>Booked</h1>
+        <div class="card">
+            <h2>@booked.CustomerName</h2>
+            <div>@booked.Slot.Service.Name@(Model.Barbers.Count > 1 ? $" with {booked.Slot.Staff.Name}" : "")</div>
+            <small>@ShopTime.Format(booked.Slot.StartsAt, Model.Business) · @booked.Slot.Service.DurationMinutes min</small>
+            <br />
+            <small>@booked.CustomerEmail</small>
+        </div>
+        @if (Model.Demo)
+        {
+            <p class="muted">Email isn't set up yet. An email would be sent to @booked.CustomerEmail with a link to cancel or move it.</p>
+            @if (Model.DemoLink is not null)
+            {
+                <a class="button" href="@Model.DemoLink">Open the demo link</a>
+            }
+        }
+        else if (Model.Notified)
+        {
+            <p class="muted">We emailed @booked.CustomerEmail a link to cancel or move it.</p>
+        }
+        else
+        {
+            <p class="muted">The email failed, so please tell the customer yourself.</p>
+        }
+    </div>
+    <div class="actions">
+        <a class="button primary" asp-page="/Owner/Index" asp-route-day="@ShopTime.Day(booked.Slot, Model.Business).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">Back to bookings</a>
+    </div>
+}
+else if (Model.Business.Paused)
+{
+    <h1>New booking</h1>
+    <p role="status" class="card">Your business is paused, so nothing new can be booked. Ask your admin.</p>
+}
+else if (Model.Services.Count == 0)
+{
+    <h1>New booking</h1>
+    <p class="card">Add a service first, under Services.</p>
+}
+else
+{
+    <h1>New booking</h1>
+    <div class="field">
+        <b>Service</b>
+        <nav class="chips" aria-label="Service">
+            @foreach (var service in Model.Services)
+            {
+                <a href="@Choose(service.Id, Model.StaffId)" aria-current="@(service.Id == Model.ServiceId ? "true" : null)">@service.Name</a>
+            }
+        </nav>
+    </div>
+    @if (Model.Barbers.Count > 1)
+    {
+        <div class="field">
+            <b>Barber</b>
+            <nav class="chips" aria-label="Barber">
+                @foreach (var barber in Model.Barbers)
+                {
+                    <a href="@Choose(Model.ServiceId, barber.Id)" aria-current="@(barber.Id == Model.StaffId ? "true" : null)">@barber.Name</a>
+                }
+            </nav>
+        </div>
+    }
+    <div class="field">
+        <b>Day</b>
+        <partial name="_Days" model="Model.Days" />
+    </div>
+    @* The address keeps the choices above, so posting back to it books what is shown. *@
+    <form method="post" action="@Choose(Model.ServiceId, Model.StaffId)" class="stack fill book" asp-antiforgery="true">
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="errors" role="alert"></div>
+        }
+        <input asp-for="Input.SubmissionId" type="hidden" />
+        @for (var i = 0; i < Model.Input.Replace.Count; i++)
+        {
+            <input type="hidden" name="Input.Replace[@i]" value="@Model.Input.Replace[i]" />
+        }
+        <fieldset class="times">
+            <legend>@(Model.Open.Count > 0 ? "Open times" : "No open times this day")</legend>
+            @foreach (var slot in Model.Open)
+            {
+                <label>
+                    <input type="radio" name="Input.Time" value="@slot.Id" data-pick="@day @ShopTime.Clock(slot, Model.Business)" checked="@(slot.Id == chosen?.Id)" required />
+                    <span>@ShopTime.Clock(slot, Model.Business)</span>
+                </label>
+            }
+            <label class="other">
+                <input type="radio" name="Input.Time" value="@Booking.Web.Pages.Owner.BookModel.Other" data-pick-typed="@day" checked="@(Model.Input.Time == Booking.Web.Pages.Owner.BookModel.Other)" required />
+                <span>Other time</span>
+            </label>
+        </fieldset>
+        <div class="typed stack">
+            <label for="Input_StartsAt">Starts at</label>
+            <input type="time" name="Input.StartsAt" id="Input_StartsAt" value="@Model.Input.StartsAt" />
+        </div>
+        @if (Model.Replaces.Count > 0)
+        {
+            <p class="card warn" role="alert">
+                This replaces your open @string.Join(" and ", Model.Replaces.Select(s => $"{ShopTime.Clock(s, Model.Business)} {s.Service.Name.ToLowerInvariant()}")) time@(Model.Replaces.Count > 1 ? "s" : "").
+                Press Book again to go ahead.
+            </p>
+        }
+        <div class="who">
+            <div class="stack">
+                <label asp-for="Input.Email">Customer email</label>
+                <input asp-for="Input.Email" type="email" autocomplete="off" required />
+            </div>
+            <div class="stack">
+                <label asp-for="Input.Name">Name (optional)</label>
+                <input asp-for="Input.Name" autocomplete="off" />
+            </div>
+        </div>
+        <div class="actions">
+            <p class="muted">Booked right away. The customer is emailed a link to cancel or move it.</p>
+            <button type="submit" class="button primary" data-label="Book ·">@label</button>
+        </div>
+    </form>
+}

@@ -17,6 +17,10 @@ second link until 24 hours before. No account or password is needed.
 **The owner** of a business signs in with a password and an authenticator code, manages services and times, and can
 move or cancel appointments. The customer is emailed, and every change is recorded with who made it.
 
+**Booking for someone.** The owner can book a customer who calls or walks in: pick the service, person and
+time, and give an email. It is confirmed at once and the customer gets the usual link to cancel or move it. A time
+that isn't listed can be typed in; it replaces any open time it overlaps, after a warning, and never a booked one.
+
 **Staff.** The owner adds the people who take appointments, each with their own times. With two or more,
 customers pick who they want or choose Anyone. Staff don't sign in; only the owner does.
 
