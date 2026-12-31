@@ -56,11 +56,57 @@ jobs:
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
 
+  # Puts every merge on staging once the checks pass. Database changes are applied when the app starts.
+  # Skipped until the FLY_STAGING_APP variable is set. See docs/deploy.md.
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.FLY_STAGING_APP != ''
+    needs: [test, image, secrets]
+    runs-on: ubuntu-latest
+    environment: staging
+    # One at a time, so an older merge can't finish after a newer one.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      FLY_APP: ${{ vars.FLY_STAGING_APP }}
+    steps:
+      - name: Skip if a newer commit is on master
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)
+          if [ "$latest" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.newest.outputs.yes
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        if: steps.newest.outputs.yes
+      - run: flyctl deploy --app "$FLY_APP" --remote-only --ha=false
+        if: steps.newest.outputs.yes
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      # The app only answers once its database changes are applied, so this fails if they didn't.
+      - name: Check the live site
+        if: steps.newest.outputs.yes
+        run: |
+          site="https://$FLY_APP.fly.dev"
+          page=$(curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 30 "$site/")
+          style=$(grep -o 'href="/css/site[^"]*\.css"' <<<"$page" | head -1 | cut -d'"' -f2)
+          curl -fsS --max-time 30 -o /dev/null "$site$style"
+          curl -fsS --max-time 30 -o /dev/null "$site/Account/SignIn"
+
   # Waits for your approval, then puts this commit on Fly. Skipped until the FLY_APP variable is set.
   # See docs/deploy.md.
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.FLY_APP != ''
-    needs: [test, image, secrets]
+    # Offered after staging has deployed. Not offered if a check or the staging deploy failed.
+    if: >-
+      !cancelled() && !failure() && github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      vars.FLY_APP != ''
+    needs: [test, image, secrets, deploy-staging]
     runs-on: ubuntu-latest
     environment: production
     permissions:

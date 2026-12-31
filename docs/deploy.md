@@ -76,7 +76,7 @@ suggested answer in `[brackets]` that Enter accepts.
 | Script | What it does |
 |---|---|
 | `scripts/neon-setup.sh` | Creates a Neon project, unless one with that name exists |
-| `scripts/fly-setup.sh` | Creates, configures and first deploys a Fly app. For prod, also sets up releases from GitHub |
+| `scripts/fly-setup.sh` | Creates, configures and first deploys a Fly app, and sets up deploys to it from GitHub |
 | `scripts/fly-admin.sh` | Makes the admin account, which adds businesses |
 | `scripts/fly-destroy.sh` | Removes a Fly app. The database stays |
 | `scripts/neon-destroy.sh` | Deletes a Neon project you name, backing up its data first |
@@ -120,7 +120,8 @@ it stops partway, run it again: it skips what is already there.
 ### Remove
 
 `scripts/fly-destroy.sh` asks which app, then for its full name. Removing prod also switches off
-releases from GitHub. `scripts/neon-destroy.sh` deletes the database. Neon can bring a deleted project
+`scripts/fly-destroy.sh` asks which app, then for its full name, and switches off GitHub's deploys to
+it. deletes the database. Neon can bring a deleted project
 back for a while with `neonctl projects recover`.
 
 A new database is empty, so after replacing one, run `fly-destroy.sh` and then `fly-setup.sh` for that
@@ -131,8 +132,8 @@ site too.
 - Nothing secret is in the scripts or written to the repository.
 - Settings are piped straight to Fly, so they aren't in a file, on screen or in your shell history.
 - The certificate that protects sign-in keys is made in a temporary folder that is removed at once.
-- The GitHub deploy token can deploy only the prod app, expires, and is usable only from `master`
-  after you approve.
+- Each GitHub deploy token can deploy only its own app, expires, and is usable only from `master`.
+  The prod one also needs your approval.
 - Backups can hold customers' details. They are readable only by you and can't be saved inside the
   repository.
 
@@ -149,19 +150,17 @@ needs `pg_restore --no-owner --no-privileges`; the app sets the role's permissio
 
 ## 5. Releasing a change
 
-After a change is merged and its checks pass, put it on staging:
+When a change is merged into `master` and its checks pass, CI deploys it to staging and loads the
+live site. Try it there. To release it to prod, open the run under **Actions** on GitHub and choose
+**Review deployments**.
 
-```sh
-git switch master
-git pull
-fly deploy -a YOUR-APP-staging
-```
+Database changes (migrations) are applied to that site's Neon database when the new version starts. If
+one fails, the app doesn't answer and the run fails: see `fly logs`. Deploying an older version again
+doesn't undo a database change, so before approving one for prod, run `scripts/neon-backup.sh`.
 
-Try it there. A change to the database is applied when the new version starts, and deploying an older
-version again doesn't undo it. Before releasing one to prod, run `scripts/neon-backup.sh`.
-
-Then release to prod: open the run under **Actions** on GitHub and choose **Review deployments**. CI
-deploys and loads the live site.
+Run `scripts/fly-setup.sh` once for each site to switch this on, again if you set a site up before
+staging deployed automatically. The deploy tokens expire: to replace one, delete the `FLY_API_TOKEN`
+secret in that GitHub environment and run the script again.
 
 CI also starts the built image with production settings in 256 MB and upgrades a database with data
 when the database changes. Installing the app on a phone, opening Venmo and judging the looks are yours to

@@ -175,6 +175,16 @@ github_ready() {
   gh auth status >/dev/null 2>&1 || die "not signed in to GitHub. Run: gh auth login"
   local found
   found=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
-  ask repo "GitHub repository that releases prod" "$found"
+  ask repo "GitHub repository that deploys to Fly" "$found"
   [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "give it as owner/name."
+}
+
+# Sets $environment (the GitHub environment for $env) and $variable (the repository variable that
+# switches its deploy job on).
+github_names() {
+  if [ "$env" = prod ]; then
+    environment=production variable=FLY_APP
+  else
+    environment=staging variable=FLY_STAGING_APP
+  fi
 }
